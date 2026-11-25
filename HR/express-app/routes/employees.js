@@ -4844,7 +4844,7 @@ router.post("/certificates/generate", requireMainManager, async (req, res) => {
           stack: headerLines,
           alignment: "right",
           // kept to the left: the letterhead logo is printed top right
-          margin: [40, 40, 370, 0],
+          margin: [40, 10, 370, 0],
           fontSize: 10,
           color: "#000000",
         };
