@@ -22,8 +22,6 @@ const STATUS = {
 
 export const LETTERS_CHANGED = 'experience-letters-changed';
 
-const ASSETS = [{ kind: 'signature', label: 'صورة التوقيع' }, { kind: 'stamp', label: 'صورة الختم' }];
-
 const errorText = async (error, fallback) => {
   // a failed PDF request carries its JSON error inside a Blob
   const data = error.response?.data;
@@ -40,7 +38,6 @@ export default function ExperienceLetters() {
   const { confirm, prompt } = useConfirm();
   const { branches } = useBranches();
   const [letters, setLetters] = useState(null);
-  const [hasAssets, setHasAssets] = useState(true);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(null); // null | { letter?: object }
   const [preview, setPreview] = useState(null); // { letter, blob, url }
@@ -52,7 +49,6 @@ export default function ExperienceLetters() {
     try {
       const r = await experienceLettersAPI.list();
       setLetters(r.data.data || []);
-      setHasAssets(Boolean(r.data.has_assets));
       window.dispatchEvent(new Event(LETTERS_CHANGED));
     } catch {
       setFailed(true);
@@ -129,23 +125,6 @@ export default function ExperienceLetters() {
     }, 'تعذر حذف الخطاب');
   };
 
-  const uploadAsset = async (kind, input) => {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 1024 * 1024) {
-      showError('اختر صورة PNG أو JPG لا تتجاوز 1 ميجابايت');
-      return;
-    }
-    try {
-      const r = await experienceLettersAPI.uploadAsset(kind, file);
-      setHasAssets(Boolean(r.data.has_assets));
-      showSuccess('تم حفظ الصورة');
-    } catch (error) {
-      showError(await errorText(error, 'تعذر حفظ الصورة'));
-    }
-  };
-
   const actions = (letter) => {
     const busy = busyId === letter.id;
     const open = letter.status !== 'approved';
@@ -193,21 +172,6 @@ export default function ExperienceLetters() {
           : 'أنشئ الخطاب وأرسله للاعتماد، ويظهر زر التحميل بعد اعتماد المدير الرئيسي'}
         actions={!editing && <Button variant="primary" icon="file-text" onClick={() => setEditing({})}>خطاب جديد</Button>}
       />
-
-      {isMain && (
-        <Card title="التوقيع والختم" subtitle="يُضافان إلى الخطاب عند الاعتماد فقط">
-          {!hasAssets && <Alert tone="warning" title="ارفع صورة التوقيع وصورة الختم لتتمكن من اعتماد الخطابات" />}
-          <div className="xl-assets">
-            {ASSETS.map((a) => (
-              <label key={a.kind} className="xl-asset">
-                <span>{a.label} (PNG أو JPG)</span>
-                <input type="file" accept="image/png,image/jpeg" onChange={(e) => uploadAsset(a.kind, e.target)} />
-              </label>
-            ))}
-          </div>
-          {hasAssets && <p className="xl-note">الصورتان محفوظتان. اختيار ملف جديد يستبدل الصورة الحالية في الخطابات.</p>}
-        </Card>
-      )}
 
       {editing && (
         <LetterForm

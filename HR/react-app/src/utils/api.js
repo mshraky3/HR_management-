@@ -811,11 +811,6 @@ export const experienceLettersAPI = {
   reject: (id, note) => api.post(`/api/experience-letters/${id}/reject`, { note }),
   remove: (id) => api.delete(`/api/experience-letters/${id}`),
   pdf: (id) => api.get(`/api/experience-letters/${id}/pdf`, { responseType: 'blob' }),
-  uploadAsset: (kind, file) => {
-    const form = new FormData();
-    form.append('file', file);
-    return api.put(`/api/experience-letters/assets/${kind}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
-  },
 };
 
 // Students API

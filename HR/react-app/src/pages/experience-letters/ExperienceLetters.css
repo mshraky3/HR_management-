@@ -2,7 +2,5 @@
 
 .xl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; align-items: start; }
 .xl-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.xl-assets { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-block-start: 0.75rem; }
-.xl-asset { display: flex; flex-direction: column; gap: 0.35rem; }
 .xl-note { color: var(--text-muted); font-size: var(--font-size-sm); margin: 0.35rem 0 0; }
 .xl-preview { width: 100%; height: 70vh; border: 0; }

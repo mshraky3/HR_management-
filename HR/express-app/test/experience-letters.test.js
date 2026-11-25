@@ -26,11 +26,12 @@ const pdf = async (id, token) => {
   const bytes = Buffer.from(await res.arrayBuffer());
   return { status: res.status, bytes };
 };
-const upload = async (kind, token, bytes = PNG) => {
-  const fd = new FormData();
-  fd.append('file', new Blob([bytes], { type: 'image/png' }), 'a.png');
-  const res = await fetch(`${baseUrl}/api/experience-letters/assets/${kind}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: fd });
-  return { status: res.status };
+// the app has no upload: the images are already saved in the database
+const saveAssets = async () => {
+  for (const kind of ['signature', 'stamp']) {
+    await sql`INSERT INTO experience_letter_assets (kind, mime_type, content_base64)
+      VALUES (${kind}, 'image/png', ${PNG.toString('base64')})`;
+  }
 };
 
 async function otpLogin(account) {
@@ -89,11 +90,10 @@ test('a branch writes a pending letter for its own employee only', async () => {
   assert.equal((await call('/pending-count', main)).body.data.count, 1);
 });
 
-test('before approval the branch gets no PDF and cannot approve or upload', async () => {
+test('before approval the branch gets no PDF and cannot approve', async () => {
   assert.equal((await pdf(id, b1)).status, 403);
   assert.equal((await pdf(id, b2)).status, 404);
   assert.equal((await call(`/${id}/approve`, b1, 'POST', {})).status, 403);
-  assert.equal((await upload('signature', b1)).status, 403);
   assert.equal((await call('', b2)).body.data.length, 0);
   const unsigned = await pdf(id, main);
   assert.equal(unsigned.status, 200);
@@ -103,9 +103,7 @@ test('before approval the branch gets no PDF and cannot approve or upload', asyn
 test('approval needs the images, and a letter edited after it was read is not stamped', async () => {
   const read = (await call('', main)).body.data.find((l) => l.id === id);
   assert.equal((await call(`/${id}/approve`, main, 'POST', { version: read.updated_at })).status, 400);
-  assert.equal((await upload('signature', main, Buffer.from('not an image'))).status, 400);
-  assert.equal((await upload('signature', main)).status, 200);
-  assert.equal((await upload('stamp', main)).status, 200);
+  await saveAssets();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal((await call(`/${id}`, b1, 'PUT', { data: { ...LETTER, job_title: 'مساعد معلم' } })).status, 200);
   assert.equal((await call(`/${id}/approve`, main, 'POST', { version: read.updated_at })).status, 409);

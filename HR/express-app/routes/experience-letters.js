@@ -3,14 +3,13 @@
  *
  *  branch_manager: writes a letter for an employee of the branch -> pending. No PDF until approved.
  *  main_manager:   sees all, reads the unsigned PDF, approves or returns it; a letter they write is approved at once.
- * The stamp and signature are only ever put on the PDF of an APPROVED letter, and only the main manager
- * can upload them. An approved letter can no longer be edited.
+ * The company stamp and signature are already saved in the database (no upload in the app); they are only ever
+ * put on the PDF of an APPROVED letter. An approved letter can no longer be edited.
  */
 import express from 'express';
 import sql from '../config/database.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireManager, requireMainManager } from '../middleware/authorization.js';
-import { uploadSingle } from '../middleware/upload.js';
 import { Employee } from '../models/Employee.js';
 import { Notification } from '../models/Notification.js';
 import { employeeHasBranchAccess } from '../utils/employeeHelpers.js';
@@ -26,11 +25,10 @@ router.use(authenticate);
 router.use(requireManager);
 
 const ASSET_KINDS = ['signature', 'stamp'];
-const MAX_ASSET_BYTES = 1024 * 1024;
 const MAX_TASKS = 30;
 // eslint-disable-next-line no-control-regex
 const UNWANTED_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F‪-‮⁦-⁩]/g;
-const NO_ASSETS = 'ارفع صورة التوقيع وصورة الختم أولاً من صفحة خطابات الخبرة';
+const NO_ASSETS = 'التوقيع والختم غير محفوظين في النظام، تواصل مع الدعم الفني';
 
 const isMain = (req) => req.user.role === 'main_manager';
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
@@ -141,7 +139,7 @@ router.get('/', async (req, res) => {
       WHERE l.is_active = true ${branchId === null ? sql`` : sql`AND l.branch_id = ${branchId}`}
       ORDER BY (l.status = 'pending') DESC, l.updated_at DESC
       LIMIT 500`);
-    res.json({ success: true, data: rows.map(toClient), has_assets: Boolean(await loadAssets()) });
+    res.json({ success: true, data: rows.map(toClient) });
   } catch (error) {
     handleRouteError(error, req, res, 'تعذر تحميل خطابات الخبرة');
   }
@@ -154,29 +152,6 @@ router.get('/pending-count', requireMainManager, async (req, res) => {
     res.json({ success: true, data: { count: row.count } });
   } catch (error) {
     handleRouteError(error, req, res, 'تعذر تحميل عدد الخطابات');
-  }
-});
-
-router.put('/assets/:kind', requireMainManager, uploadSingle, async (req, res) => {
-  try {
-    const { kind } = req.params;
-    if (!ASSET_KINDS.includes(kind)) return fail(res, 400, 'نوع الصورة غير معروف');
-    const file = req.file;
-    if (!file?.buffer?.length) return fail(res, 400, 'اختر ملف الصورة');
-    if (file.buffer.length > MAX_ASSET_BYTES) return fail(res, 400, 'حجم الصورة يجب ألا يتجاوز 1 ميجابايت');
-    const isPng = file.buffer.subarray(0, 4).toString('hex') === '89504e47';
-    const isJpeg = file.buffer.subarray(0, 3).toString('hex') === 'ffd8ff';
-    if (!isPng && !isJpeg) return fail(res, 400, 'الصورة يجب أن تكون PNG أو JPG');
-    const mime = isPng ? 'image/png' : 'image/jpeg';
-    await healAndRetry(() => sql`
-      INSERT INTO experience_letter_assets (kind, mime_type, content_base64, updated_by_name, updated_at)
-      VALUES (${kind}, ${mime}, ${file.buffer.toString('base64')}, ${actorName(req)}, NOW())
-      ON CONFLICT (kind) DO UPDATE SET mime_type = EXCLUDED.mime_type, content_base64 = EXCLUDED.content_base64,
-        updated_by_name = EXCLUDED.updated_by_name, updated_at = NOW()`);
-    await audit(req, `asset_${kind}`, 0);
-    return res.json({ success: true, has_assets: Boolean(await loadAssets()) });
-  } catch (error) {
-    return handleRouteError(error, req, res, 'تعذر حفظ الصورة');
   }
 });
 
