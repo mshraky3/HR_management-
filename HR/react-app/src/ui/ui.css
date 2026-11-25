@@ -528,3 +528,6 @@ textarea.ui-input { min-height: 5rem; resize: vertical; }
 .ui-copy:hover .ui-copy-hint, .ui-copy:focus-visible .ui-copy-hint, .ui-copy.is-copied .ui-copy-hint { opacity: 1; }
 .ui-copy.is-copied .ui-copy-hint { color: var(--success); }
 @media (hover: none) { .ui-copy-hint { opacity: 0.6; } }
+
+/* pending items waiting for this user, beside a navigation link */
+.ui-nav-count { margin-inline-start: auto; min-width: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; text-align: center; }

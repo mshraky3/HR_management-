@@ -6,6 +6,7 @@
 import { createTable, executeQuery, sql } from '../db-helpers.js';
 import { log } from '../utils/logger.js';
 import { ensureBranchRecordTables } from './branchRecordsSchema.js';
+import { ensureExperienceLetterTables } from './experienceLettersSchema.js';
 
 /**
  * Create all database tables
@@ -2077,6 +2078,7 @@ export async function initializeDatabase() {
 
     // Healthcare-branch achievements and partnerships (migration 030; same DDL as the migration)
     await ensureBranchRecordTables(sql);
+    await ensureExperienceLetterTables(sql);
 
     return { success: true, message: 'Database initialization completed successfully' };
 

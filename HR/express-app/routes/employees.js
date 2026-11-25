@@ -47,6 +47,9 @@ import {
   ARCHIVED_STATUSES as LIFECYCLE_ARCHIVED_STATUSES,
 } from '../services/employeeLifecycleService.js';
 
+// Written out as one literal path so the Vercel build sees the file and ships it with the function.
+const CERTIFICATE_BACKGROUND = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "files", "bg.png");
+
 const router = express.Router();
 
 // Archived = any status other than active/pending (same rule as the employee
@@ -4240,6 +4243,7 @@ router.post("/certificates/generate", requireMainManager, async (req, res) => {
 
     // Try multiple possible paths (for local dev and Vercel deployment)
     const possibleBasePaths = [
+      path.dirname(path.dirname(CERTIFICATE_BACKGROUND)),
       path.join(__dirname, ".."),
       path.join(process.cwd()),
       path.join(process.cwd(), "express-app"),
@@ -4839,7 +4843,8 @@ router.post("/certificates/generate", requireMainManager, async (req, res) => {
         return {
           stack: headerLines,
           alignment: "right",
-          margin: [40, 10, 40, 0],
+          // kept to the left: the letterhead logo is printed top right
+          margin: [40, 40, 370, 0],
           fontSize: 10,
           color: "#000000",
         };

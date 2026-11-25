@@ -53,6 +53,7 @@ const MAIN_MANAGER = [
       { to: '/payroll-absence-admin', label: 'مسيرات الرواتب', icon: 'wallet' },
       { to: '/employee-file', label: 'ملف موظف', icon: 'file-text' },
       { to: '/experience-certificate', label: 'شهادات وتعاريف', icon: 'award' },
+      { to: '/experience-letters', label: 'خطابات الخبرة', icon: 'file-text', badge: 'pendingLetters' },
       { to: '/branch-documents-report', label: 'إحصائيات المستندات', icon: 'clipboard' },
     ],
   },
@@ -102,6 +103,7 @@ const BRANCH_MANAGER = [
       { to: '/employee-expiry', label: 'التواريخ المنتهية', icon: 'clock' },
       { to: '/archive', label: 'من غادروا الفرع', icon: 'archive' },
       { to: '/reports', label: 'إصدار التقارير', icon: 'file' },
+      { to: '/experience-letters', label: 'خطابات الخبرة', icon: 'award' },
     ],
   },
   {

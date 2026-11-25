@@ -9,6 +9,7 @@
 import sql from '../config/database.js';
 import { log } from '../utils/logger.js';
 import { BRANCH_RECORD_TABLES, ensureBranchRecordTables } from './branchRecordsSchema.js';
+import { EXPERIENCE_LETTER_TABLES, ensureExperienceLetterTables } from './experienceLettersSchema.js';
 
 export const CRITICAL_COLUMNS = [
   { table: 'employees', column: 'work_start_date_hijri', ddl: 'VARCHAR(50)' },
@@ -40,6 +41,15 @@ export async function ensureCriticalSchema(db = sql) {
     if (BRANCH_RECORD_TABLES.some((t) => !haveTables.has(t))) {
       await ensureBranchRecordTables(db);
       for (const t of BRANCH_RECORD_TABLES) if (!haveTables.has(t)) applied.push(`table:${t}`);
+    }
+
+    // Experience letters (migration 031)
+    const letterRows = await db`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = current_schema() AND table_name = ANY(${EXPERIENCE_LETTER_TABLES})`;
+    if (letterRows.length < EXPERIENCE_LETTER_TABLES.length) {
+      await ensureExperienceLetterTables(db);
+      applied.push('tables:experience_letters');
     }
 
     for (const { table, column, ddl } of missing) {

@@ -87,6 +87,9 @@ const PayrollAbsenceAdmin = lazyRetry(() => import("./pages/PayrollAbsenceAdmin"
 const EmployeeStatistics = lazyRetry(() => import("./pages/EmployeeStatistics"));
 const EmployeeStatisticsReport = lazyRetry(() => import("./pages/EmployeeStatisticsReport"));
 const BusTransportationReport = lazyRetry(() => import("./pages/BusTransportationReport"));
+const ExperienceLetters = lazyRetry(
+  () => import("./pages/experience-letters/ExperienceLetters"),
+);
 const ExperienceCertificate = lazyRetry(
   () => import("./pages/ExperienceCertificate"),
 );
@@ -152,6 +155,10 @@ const AppContent = () => {
               <Route path="/beneficiaries" element={<Beneficiaries />} />
               <Route path="/suggestions" element={<Suggestions />} />
               <Route path="/archive" element={<ArchiveRoute />} />
+            </Route>
+
+            <Route element={<RequireRole roles={ROLES.MAIN_BRANCH} />}>
+              <Route path="/experience-letters" element={<ExperienceLetters />} />
             </Route>
 
             {/* branch managers only */}

@@ -9,6 +9,7 @@ import { FormField, Input } from './forms';
 import { Alert } from './feedback';
 import { findNavItem, navForUser, ROLE_LABELS } from './nav.config';
 import { watchUnlabeledControls } from '../utils/a11yLabels';
+import usePendingLetters from '../hooks/usePendingLetters';
 
 const APP_NAME = 'نظام الموارد البشرية';
 const OPEN_GROUPS_KEY = 'hr.nav.openGroups';
@@ -82,12 +83,13 @@ export function ChangePasswordModal({ open, onClose, forced = false }) {
   );
 }
 
-function SidebarGroup({ group, open, onToggle, onNavigate }) {
+function SidebarGroup({ group, open, onToggle, onNavigate, counts }) {
   const panelId = `nav-group-${group.id}`;
   return (
     <div className="ui-nav-group">
       <button type="button" className="ui-nav-group-title" onClick={onToggle} aria-expanded={open} aria-controls={panelId}>
         <span>{group.title}</span>
+        {!open && group.items.some((i) => counts[i.badge]) && <span className="ui-nav-count" aria-label="يوجد عناصر بانتظارك">•</span>}
         <Icon name="chevron-down" size={16} className={`ui-nav-chevron${open ? ' is-open' : ''}`} />
       </button>
       {open && (
@@ -97,6 +99,7 @@ function SidebarGroup({ group, open, onToggle, onNavigate }) {
               <NavLink to={item.to} className={({ isActive }) => `ui-nav-link${isActive ? ' is-active' : ''}`} onClick={onNavigate}>
                 <Icon name={item.icon} size={19} />
                 <span>{item.label}</span>
+                {counts[item.badge] > 0 && <span className="ui-nav-count">{counts[item.badge]}</span>}
               </NavLink>
             </li>
           ))}
@@ -121,6 +124,7 @@ export default function AppShell() {
   const mainRef = useRef(null);
 
   const groups = useMemo(() => navForUser(user), [user]);
+  const pendingLetters = usePendingLetters(user, location.pathname);
   const active = useMemo(() => findNavItem(user, location.pathname), [user, location.pathname]);
 
   // A group is open when the user opened it, or when it holds the current page.
@@ -186,7 +190,7 @@ export default function AppShell() {
 
         <nav className="ui-sidebar-nav">
           {groups.map((g) => (
-            <SidebarGroup key={g.id} group={g} open={isGroupOpen(g)} onToggle={() => toggleGroup(g)} onNavigate={() => setDrawerOpen(false)} />
+            <SidebarGroup key={g.id} group={g} open={isGroupOpen(g)} onToggle={() => toggleGroup(g)} onNavigate={() => setDrawerOpen(false)} counts={{ pendingLetters }} />
           ))}
         </nav>
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Page, PageHeader, Card, StatCard, Button, Badge, StatusBadge, ErrorState, Skeleton, EmptyState } from '../../ui';
+import { Page, PageHeader, Card, StatCard, Button, Badge, StatusBadge, ErrorState, Skeleton, EmptyState, Alert } from '../../ui';
 import { dashboardAPI, yearCycleAPI } from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
+import usePendingLetters from '../../hooks/usePendingLetters';
 
 const STATUS_LABEL = { complete: 'مكتمل', in_progress: 'جارٍ', not_started: 'لم يبدأ', overdue: 'متأخر' };
 const STATUS_TONE = { complete: 'success', in_progress: 'info', not_started: 'neutral', overdue: 'danger' };
@@ -15,6 +16,7 @@ export default function MainDashboard() {
   const [overview, setOverview] = useState(null);
   const [cycle, setCycle] = useState(null);
   const [error, setError] = useState(false);
+  const pendingLetters = usePendingLetters(user);
 
   const load = () => {
     setError(false);
@@ -42,6 +44,14 @@ export default function MainDashboard() {
           </>
         )}
       />
+
+      {pendingLetters > 0 && (
+        <Alert
+          tone="warning"
+          title={`خطابات تعريف بالخبرة بانتظار اعتمادك: ${pendingLetters}`}
+          action={<Button variant="primary" size="sm" to="/experience-letters">مراجعة الخطابات</Button>}
+        />
+      )}
 
       <div className="ui-grid-stats">
         <StatCard label="الفروع النشطة" value={overview?.branches} icon="building" to="/branches" loading={!overview} />

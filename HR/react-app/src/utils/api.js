@@ -123,6 +123,10 @@ const isCacheValid = (cacheEntry) => {
 // Get cache TTL based on endpoint
 // Dashboard and notification endpoints have NO CACHE for maximum freshness
 const getCacheTTL = (url) => {
+  if (url.includes('/api/experience-letters')) {
+    return CACHE_TTL.NONE;
+  }
+
   // Bus Transportation - NO CACHE (uploads/saves must reflect immediately)
   if (url.includes('/api/bus-transportation')) {
     return CACHE_TTL.NONE;
@@ -794,6 +798,24 @@ export const employeesAPI = {
       ...config,
       responseType: config.responseType || 'blob',
     }),
+};
+
+// Experience letters (branch writes, main manager approves)
+export const experienceLettersAPI = {
+  list: () => api.get('/api/experience-letters'),
+  pendingCount: () => api.get('/api/experience-letters/pending-count'),
+  jobs: (title) => api.get('/api/experience-letters/jobs', { params: title ? { title } : {} }),
+  create: (employeeId, data) => api.post('/api/experience-letters', { employee_id: employeeId, data }),
+  update: (id, data) => api.put(`/api/experience-letters/${id}`, { data }),
+  approve: (id, version) => api.post(`/api/experience-letters/${id}/approve`, { version }),
+  reject: (id, note) => api.post(`/api/experience-letters/${id}/reject`, { note }),
+  remove: (id) => api.delete(`/api/experience-letters/${id}`),
+  pdf: (id) => api.get(`/api/experience-letters/${id}/pdf`, { responseType: 'blob' }),
+  uploadAsset: (kind, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.put(`/api/experience-letters/assets/${kind}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
 };
 
 // Students API
