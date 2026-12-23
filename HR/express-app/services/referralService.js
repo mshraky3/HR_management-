@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import sql from '../config/database.js';
 import { toAsciiDigits } from '../utils/employeeFieldValidators.js';
+import { parseMedical } from './referralMedical.js';
 
 export const ACTIVE_STATUSES = ['active', 'pending'];
 export const LEAD_STATUSES = ['new', 'contacted', 'in_progress', 'not_interested', 'invalid'];
@@ -74,7 +75,9 @@ export function parseLead(body) {
   if (guardianName.length < 3) return { error: 'اكتب اسم ولي الأمر' };
   const phone = normalizeMobile(input.guardian_phone);
   if (!phone) return { error: 'رقم الجوال غير صحيح (مثال: 05XXXXXXXX)' };
-  if (input.consent !== true) return { error: 'يلزم الموافقة على تواصل المركز معكم' };
+  const { medical, error } = parseMedical(input.medical, cleanText);
+  if (error) return { error };
+  if (input.consent !== true) return { error: 'يلزم الموافقة على حفظ البيانات الصحية وتواصل المركز معكم' };
   const branchId = /^\d{1,9}$/.test(String(input.preferred_branch_id ?? '')) ? Number(input.preferred_branch_id) : null;
   return {
     data: {
@@ -86,6 +89,7 @@ export function parseLead(body) {
       guardian_phone: phone,
       preferred_branch_id: branchId,
       family_note: cleanText(input.family_note, 500) || null,
+      medical,
       ...Object.fromEntries(SERVICES.map((key) => [key, input[key] === true])),
     },
   };
@@ -154,7 +158,7 @@ export async function ensureAllCodes(db = sql) {
 
 /**
  * Self-service: the employee proves who they are with their ID / residency number plus the mobile number
- * or e-mail saved on their record. Returns the card code, or null.
+ * or e-mail saved on their record. Returns the card code, or null. Remembers that they collected it.
  */
 export async function findOwnCardCode(idNumber, contact) {
   const id = digitsOnly(idNumber);
@@ -174,7 +178,10 @@ export async function findOwnCardCode(idNumber, contact) {
   const match = rows.find((e) => (isEmail
     ? String(e.email || '').trim().toLowerCase() === text
     : e.phone.length >= 9 && e.phone.slice(-9) === phone));
-  return match ? ensureCode(match.id) : null;
+  if (!match) return null;
+  const code = await ensureCode(match.id);
+  await sql`UPDATE referral_cards SET opened_at = COALESCE(opened_at, NOW()) WHERE employee_id = ${match.id}`;
+  return code;
 }
 
 /**
@@ -221,6 +228,7 @@ export async function submitLead(card, data) {
 
     await tx`INSERT INTO referral_leads ${tx({
       ...data,
+      medical: tx.json(data.medical),
       preferred_branch_id: preferred,
       employee_id: card.id,
       referrer_name: card.name,
@@ -279,7 +287,7 @@ export async function listCards(employeeId = null) {
   return sql.unsafe(`
     SELECT e.id, ${fullNameSql} AS name, COALESCE(NULLIF(TRIM(e.job_title), ''), e.occupation) AS job_title,
            e.id_or_residency_number, e.employee_id_number, e.phone_number, e.email, b.id AS branch_id, b.branch_name,
-           c.code, c.sent_at, c.emailed_at,
+           c.code, c.sent_at, c.opened_at,
            (SELECT COUNT(*)::int FROM referral_leads l
              WHERE l.employee_id = e.id AND l.check_result = 'new' AND l.status <> 'invalid') AS lead_count
     FROM employees e

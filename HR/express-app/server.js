@@ -53,8 +53,6 @@ app.use(cors({
   maxAge: 7200
 }));
 
-// A referral card is mailed as a picture drawn in the browser, larger than the default 100 kB body.
-app.use('/api/referrals/cards', express.json({ limit: '1mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

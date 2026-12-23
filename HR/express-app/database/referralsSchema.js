@@ -14,12 +14,12 @@ export async function ensureReferralTables(db = sql) {
       employee_id INTEGER PRIMARY KEY REFERENCES employees(id) ON DELETE CASCADE,
       code VARCHAR(12) NOT NULL UNIQUE,
       sent_at TIMESTAMPTZ,
-      emailed_at TIMESTAMPTZ,
+      opened_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
 
-  // referrer_name / referrer_branch_id are copies taken at submission time, so the bonus history
+  // referrer_name / referrer_branch_id are copies taken at submission time, so the history of who brought whom
   // survives an employee being transferred or deleted.
   await db`
     CREATE TABLE IF NOT EXISTS referral_leads (
@@ -40,6 +40,7 @@ export async function ensureReferralTables(db = sql) {
       autism_therapy BOOLEAN NOT NULL DEFAULT false,
       transport_service BOOLEAN NOT NULL DEFAULT false,
       family_note TEXT,
+      medical JSONB NOT NULL DEFAULT '{}'::jsonb,
       check_result VARCHAR(20) NOT NULL CHECK (check_result IN ('new', 'already_registered', 'already_submitted')),
       status VARCHAR(20) NOT NULL DEFAULT 'new'
         CHECK (status IN ('new', 'contacted', 'in_progress', 'not_interested', 'invalid')),

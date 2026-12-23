@@ -8,6 +8,7 @@ import { normalizeSearch } from '../employees/employeeUtils';
 import {
   CHECK, SERVICES, STATUS, whatsappNumber,
 } from './labels';
+import { CHOICES, TEXTS, diagnosisText } from './medical';
 
 const PAGE = 25;
 const day = (value) => new Date(value).toLocaleDateString('en-GB');
@@ -55,6 +56,12 @@ function LeadModal({ lead, onClose, onSaved }) {
     ['صاحب البطاقة', `${lead.referrer_name}${lead.referrer_branch_name ? ` - ${lead.referrer_branch_name}` : ''}${lead.referrer_active ? '' : ' (غير نشط)'}`],
     ['تاريخ الطلب', day(lead.created_at)],
   ];
+  const medical = lead.medical || {};
+  const medicalRows = [
+    ['التشخيص', diagnosisText(medical) || '—'],
+    ...CHOICES.map((c) => [c.label, medical[c.key] || '—']),
+    ...TEXTS.map((t) => [t.label, medical[t.key] || '—']),
+  ];
 
   return (
     <Modal
@@ -82,6 +89,15 @@ function LeadModal({ lead, onClose, onSaved }) {
         {lead.known_phone && !lead.enrolled && <Alert tone="info">رقم ولي الأمر مسجل لدينا مع مستفيد آخر (ربما أخ أو أخت).</Alert>}
         <dl className="ref-details">
           {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="ref-section">السجل الطبي (كما كتبته الأسرة)</h3>
+        <dl className="ref-details">
+          {medicalRows.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>{value}</dd>
@@ -123,6 +139,7 @@ export default function RequestsTab({ leads, failed, reload }) {
   const columns = [
     { key: 'child_name', header: 'الطفل', mobilePrimary: true, render: (l) => <><strong>{l.child_name}</strong><div className="ref-sub">{l.child_id_number}</div></> },
     { key: 'guardian', header: 'ولي الأمر', render: (l) => <>{l.guardian_name}<div className="ref-sub"><bdi>{l.guardian_phone}</bdi></div></> },
+    { key: 'diagnosis', header: 'التشخيص', render: (l) => diagnosisText(l.medical) || '—' },
     { key: 'referrer', header: 'صاحب البطاقة', render: (l) => <>{l.referrer_name}<div className="ref-sub">{l.referrer_branch_name}</div></> },
     { key: 'check', header: 'التحقق', render: (l) => (l.check_result === 'new' && l.name_match
       ? <Badge tone="warning">اسم مطابق لمسجل</Badge>

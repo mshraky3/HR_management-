@@ -7,10 +7,12 @@ import {
 import { publicReferrals, publicError } from '../../utils/publicApi';
 import PublicPage from './PublicPage';
 import { SERVICES } from './labels';
+import { CHOICES, DIAGNOSES, TEXTS } from './medical';
 
 const EMPTY = {
   child_name: '', child_id_number: '', age: '', gender: '', guardian_name: '', guardian_phone: '',
   preferred_branch_id: '', family_note: '', consent: false, website: '',
+  medical: { diagnoses: [] },
 };
 
 export default function FamilyForm() {
@@ -36,6 +38,12 @@ export default function FamilyForm() {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const toggle = (key) => setForm((f) => ({ ...f, [key]: !f[key] }));
+
+  const setMedical = (key, value) => setForm((f) => ({ ...f, medical: { ...f.medical, [key]: value } }));
+  const toggleDiagnosis = (name) => {
+    const ticked = form.medical.diagnoses;
+    setMedical('diagnoses', ticked.includes(name) ? ticked.filter((d) => d !== name) : [...ticked, name]);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -90,6 +98,29 @@ export default function FamilyForm() {
         <FormField label="رقم جوال ولي الأمر" required hint="مثال: 05XXXXXXXX">
           <Input type="tel" value={form.guardian_phone} onChange={set('guardian_phone')} maxLength={20} dir="ltr" autoComplete="tel" />
         </FormField>
+        <h2 className="ref-section">السجل الطبي للطفل</h2>
+        <div>
+          <span className="ui-field-label">التشخيص (يمكن اختيار أكثر من واحد) *</span>
+          <ChipGroup aria-label="التشخيص">
+            {DIAGNOSES.map((d) => <Chip key={d} selected={form.medical.diagnoses.includes(d)} onClick={() => toggleDiagnosis(d)}>{d}</Chip>)}
+          </ChipGroup>
+        </div>
+        {form.medical.diagnoses.includes('أخرى') && (
+          <FormField label="اكتب التشخيص" required>
+            <Input value={form.medical.other_diagnosis || ''} onChange={(e) => setMedical('other_diagnosis', e.target.value)} maxLength={150} />
+          </FormField>
+        )}
+        {CHOICES.map((c) => (
+          <FormField key={c.key} label={c.label} required>
+            <Select value={form.medical[c.key] || ''} onChange={(e) => setMedical(c.key, e.target.value)} placeholder="اختر" options={c.options} />
+          </FormField>
+        ))}
+        {TEXTS.map((t) => (
+          <FormField key={t.key} label={t.label} hint="اتركه فارغاً إن لم يوجد">
+            <Input value={form.medical[t.key] || ''} onChange={(e) => setMedical(t.key, e.target.value)} maxLength={300} />
+          </FormField>
+        ))}
+        <h2 className="ref-section">المركز والخدمات</h2>
         <FormField label="المركز الأقرب لكم">
           <Select
             value={form.preferred_branch_id}
@@ -113,7 +144,7 @@ export default function FamilyForm() {
           checked={form.consent}
           onChange={set('consent')}
           required
-          label="أوافق على حفظ هذه البيانات وتواصل المركز معي بخصوص تسجيل الطفل"
+          label="أنا ولي أمر الطفل أو من يمثله، وأوافق على حفظ هذه البيانات ومنها المعلومات الصحية، واطلاع إدارة المراكز عليها، وتواصلها معي بخصوص تسجيل الطفل"
         />
         {error && <Alert tone="danger">{error}</Alert>}
         <Button type="submit" variant="primary" size="lg" block loading={sending}>إرسال الطلب</Button>

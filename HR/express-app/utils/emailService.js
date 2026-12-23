@@ -103,45 +103,6 @@ async function deliver({ fromName, to, subject, html, text, event, severity, sou
   });
 }
 
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** The employee's referral card as a picture they keep on their phone. `imageBase64` is a PNG. */
-export async function sendCardEmail({ to, name, imageBase64, familyLink, sourceOrigin }) {
-  const lines = [
-    `السلام عليكم ${name}،`,
-    'مرفق صورة بطاقتك الخاصة. احفظها على جوالك.',
-    'إذا عرفت أسرة لديها طفل يحتاج خدماتنا، اعرض عليهم رمز البطاقة ليمسحوه بكاميرا الجوال.',
-    ...(familyLink ? [`أو أرسل لهم هذا الرابط: ${familyLink}`] : []),
-    'كل طفل جديد يسجَّل عبر بطاقتك يُحسب لك.',
-  ];
-  // Card mails must never use the main account's quota, so there is no SMTP fallback here: the gateway's
-  // backup-account path or nothing.
-  const { EMAIL_GATEWAY_URL: baseUrl, EMAIL_GATEWAY_KEY: apiKey } = process.env;
-  if (!baseUrl || !apiKey) return { success: false, error: 'not_configured' };
-  const cardMailer = createEmailClient({ baseUrl, apiKey, mode: 'on', timeoutMs: 20000 });
-  try {
-    const result = await cardMailer.sendViaBackup({
-      from: `"HR system" <${MAIL_FROM_ADDRESS}>`,
-      fromName: 'HR system',
-      to,
-      subject: 'بطاقتك الخاصة - مراكز الرعاية النهارية',
-      text: lines.join('\n'),
-      html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.9">${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('')}</div>`,
-      attachments: [{ filename: 'بطاقتي.png', content: imageBase64, content_type: 'image/png' }],
-      event: 'hr.employee.card',
-      sourceOrigin,
-    });
-    // The gateway also answers 200 when it did not deliver (blocked address, dry run, unknown origin).
-    if (result?.status !== 'sent' || !['resend2', 'resend3'].includes(result.transport)) {
-      return { success: false, error: result?.status === 'sent' ? 'dry_run' : result?.status };
-    }
-    return { success: true };
-  } catch (error) {
-    log.error('Failed to send a card email', { error: error.message });
-    return { success: false, error: error.message };
-  }
-}
-
 export async function sendNotificationEmail({ to, subject, message, notificationType, appUrl, data = {} }) {
   try {
     const htmlContent = generateEmailHtml({ subject, message, notificationType, appUrl, data });

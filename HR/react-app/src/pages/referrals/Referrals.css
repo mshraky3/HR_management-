@@ -24,6 +24,7 @@
 .ref-public-box .ui-input { font-size: 16px; } /* smaller text makes iOS zoom the page */
 .ref-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ref-hp { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; opacity: 0; }
+.ref-section { margin: 8px 0 0; font-size: 1.05rem; color: var(--primary-dark); }
 .ref-card-image { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; }
 
 /* Head office page */
@@ -36,6 +37,24 @@
 .ref-details > div { display: grid; grid-template-columns: 9rem 1fr; gap: 8px; }
 .ref-details dt { color: var(--text-muted); }
 .ref-details dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Monthly report */
+.ref-report { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.ref-report-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.ref-report-head h2 { margin: 0; font-size: 1.15rem; }
+.ref-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 8px; margin: 12px 0 0; }
+.ref-totals > div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.ref-totals dt { color: var(--text-muted); }
+.ref-totals dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.ref-report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 12px; align-items: start; }
+.ref-counts { width: 100%; border-collapse: collapse; }
+.ref-counts th { text-align: start; font-weight: 400; }
+.ref-counts td { text-align: end; font-weight: 700; }
+.ref-counts th, .ref-counts td { padding: 4px 0; border-bottom: 1px solid var(--border); }
+@media print {
+  .ref-no-print { display: none !important; }
+  body:has(.ref-report) :is(.ui-sidebar, .ui-topbar, .ui-tabs, .ui-page-header) { display: none !important; }
+}
 
 /* Printing cards: everything else is hidden while a sheet is in the page */
 .ref-print-sheet { display: none; }

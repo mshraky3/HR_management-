@@ -21,10 +21,6 @@ export const CHECK = {
   already_submitted: { label: 'سبقه موظف آخر', tone: 'neutral' },
 };
 
-/** An address that was almost certainly typed wrong: mail to it bounces without anyone noticing. */
-export const suspectEmail = (email) => /@(gmail\.(co|con|cm|om|comm)|gmai\.com|gmial\.com|gamil\.com|gmil\.com|hotmial\.com|hotmai\.com|hotmail\.co|icloud\.co|yahoo\.co)$|\.$|\.\.|,|[^ -~]/i
-  .test(String(email ?? '').trim());
-
 /** A mobile number in the form wa.me expects, or null. */
 export function whatsappNumber(phone) {
   const digits = String(phone ?? '')

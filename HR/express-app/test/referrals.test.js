@@ -1,8 +1,9 @@
 import { test, before, after } from 'node:test';
-import http from 'node:http';
 import assert from 'node:assert/strict';
-import { api, sql, lastOtpCode, closeAll, baseUrl, outbox } from './helpers.js';
+import { api, sql, lastOtpCode, closeAll, baseUrl } from './helpers.js';
 import { ensureCriticalSchema } from '../database/criticalSchema.js';
+import * as backendMedical from '../services/referralMedical.js';
+import * as formMedical from '../../react-app/src/pages/referrals/medical.js';
 
 // ids 960000-960099 belong to this file
 const MAIN = { id: 960001, username: 'r_main', password: 'MainPw-123' };
@@ -19,7 +20,12 @@ const KNOWN_CHILD = '1960000014'; // already a beneficiary
 
 let main; let branch; let sara; let noura;
 
+const medicalRecord = (overrides = {}) => ({
+  diagnoses: ['التوحد', 'تأخر النطق واللغة'], severity: 'متوسطة', mobility: 'يمشي بمفرده', speech: 'كلمات قليلة',
+  epilepsy: 'لا', medical_report: 'نعم', allergies: 'حساسية تجريبية', ...overrides,
+});
 const family = (overrides = {}) => ({
+  medical: medicalRecord(),
   child_name: 'طفل تجريبي', child_id_number: '1960000022', age: '6', gender: 'ذكر', guardian_name: 'ولي أمر تجريبي',
   guardian_phone: '0551234567', consent: true, speech_therapy: true, preferred_branch_id: CENTRE.id, ...overrides,
 });
@@ -118,72 +124,36 @@ test('an employee fetches their own card with ID number plus saved mobile or e-m
   assert.equal((await api('/api/public/referrals/card/x')).status, 404);
 });
 
-test('the card is mailed as a picture from the backup account only, once, within the daily cap', async () => {
-  const png = 'data:image/png;base64,iVBORw0KGgo' + 'A'.repeat(200_000); // over the default 100 kB body limit
-  const mail = (id, image = png, token = main) => api(`/api/referrals/cards/${id}/email`, {
-    method: 'POST', token, body: { image }, headers: { Origin: 'http://app.example.test' },
-  });
-  const marked = async (id) => (await sql`SELECT emailed_at FROM referral_cards WHERE employee_id = ${id}`)[0].emailed_at;
-  assert.equal((await mail(SARA, png, branch)).status, 403);
-  assert.equal((await mail(SARA, 'data:image/png;base64,hello')).status, 400);
-  assert.equal((await mail(TEACHER)).status, 404, 'school staff have no card to mail');
+test('head office sees who has collected their card', async () => {
+  const collected = async () => (await admin('/cards')).body.data.filter((c) => [SARA, NOURA].includes(c.id) && c.opened_at).map((c) => c.id);
+  // the earlier test fetched Sara's card through /my-card; Noura never did
+  assert.deepEqual(await collected(), [SARA]);
+});
 
-  const smtpBefore = outbox.length;
-  assert.equal((await mail(SARA)).status, 424, 'no gateway configured');
-  assert.equal(await marked(SARA), null);
-
-  const calls = [];
-  let reply = [200, { ok: true, status: 'sent', transport: 'resend2' }];
-  const gateway = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (chunk) => { body += chunk; });
-    req.on('end', () => {
-      calls.push({ path: req.url, ...JSON.parse(body) });
-      res.writeHead(reply[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(reply[1]));
-    });
-  });
-  await new Promise((resolve) => gateway.listen(0, '127.0.0.1', resolve));
-  process.env.EMAIL_GATEWAY_URL = `http://127.0.0.1:${gateway.address().port}`;
-  process.env.EMAIL_GATEWAY_KEY = 'test-key';
-  try {
-    const ok = await mail(SARA);
-    assert.equal(ok.status, 200, JSON.stringify(ok.body));
-    const [sent] = calls;
-    assert.equal(sent.path, '/api/v1/send/backup');
-    assert.equal(sent.to, `e${SARA}@example.test`);
-    assert.equal(sent.attachments[0].content_type, 'image/png');
-    assert.ok(sent.attachments[0].content.length > 200_000);
-    const [{ code }] = await sql`SELECT code FROM referral_cards WHERE employee_id = ${SARA}`;
-    assert.ok(sent.text.includes(`http://app.example.test/r/${code}`));
-    assert.equal((await mail(SARA)).status, 409, 'double click');
-    assert.equal(calls.length, 1);
-
-    reply = [200, { ok: true, status: 'sent', transport: 'resend3' }];
-    assert.equal((await mail(BOTH)).status, 200, 'the third account counts as a backup account');
-
-    reply = [502, { ok: false, status: 'failed', error: 'quota: daily limit' }];
-    assert.equal((await mail(NOURA)).status, 429);
-    reply = [200, { ok: true, status: 'sent', transport: 'noop' }];
-    assert.equal((await mail(NOURA)).status, 422, 'recorded but not sent');
-    reply = [404, { error: 'not found' }]; // a gateway that does not have the backup path yet
-    assert.equal((await mail(NOURA)).status, 422);
-    assert.equal(await marked(NOURA), null, 'a failed send is not marked');
-
-    process.env.CARD_MAIL_DAILY_CAP = '1';
-    const before = calls.length;
-    assert.equal((await mail(NOURA)).status, 429);
-    assert.equal(calls.length, before);
-    delete process.env.CARD_MAIL_DAILY_CAP;
-
-    const list = await admin('/cards');
-    assert.ok(list.body.mail.sent_today >= 1 && list.body.mail.cap === 200);
-    assert.equal(outbox.length, smtpBefore, 'never through the main account');
-  } finally {
-    delete process.env.EMAIL_GATEWAY_URL;
-    delete process.env.EMAIL_GATEWAY_KEY;
-    gateway.closeAllConnections();
-    gateway.close();
+test('the medical record is required, checked and stored as written', async () => {
+  for (const bad of [
+    undefined, medicalRecord({ diagnoses: [] }), medicalRecord({ diagnoses: ['x'] }), medicalRecord({ diagnoses: ['أخرى'] }),
+    medicalRecord({ severity: '' }), medicalRecord({ mobility: 'x' }), medicalRecord({ epilepsy: undefined }),
+    medicalRecord({ medical_report: '' }),
+  ]) {
+    const r = await submit(sara, family({ medical: bad }));
+    assert.equal(r.status, 400, JSON.stringify(bad));
   }
+  assert.equal((await rows()).length, 0);
+  const ok = await submit(sara, family({
+    child_id_number: '1960000089',
+    medical: medicalRecord({ diagnoses: ['أخرى'], other_diagnosis: 'تشخيص تجريبي', chronic_diseases: 'x'.repeat(900), extra: 'no' }),
+  }));
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  const [saved] = await rows();
+  assert.equal(saved.medical.other_diagnosis, 'تشخيص تجريبي');
+  assert.equal(saved.medical.chronic_diseases.length, 300);
+  assert.equal(saved.medical.extra, undefined);
+  await sql`DELETE FROM referral_leads WHERE id = ${saved.id}`;
+
+  // the form and the server offer the same answers
+  assert.deepEqual(formMedical.DIAGNOSES, backendMedical.DIAGNOSES);
+  assert.deepEqual(Object.fromEntries(formMedical.CHOICES.map((c) => [c.key, c.options])), backendMedical.CHOICES);
 });
 
 test('school staff get no card; a school employee also linked to a centre does', async () => {
@@ -239,6 +209,8 @@ test('a new child is credited once, to the first employee; the family always get
   assert.equal(saved[0].child_name, 'طفل جديد');
   assert.equal(saved[0].preferred_branch_id, CENTRE.id);
   assert.equal(saved[0].speech_therapy, true);
+  assert.deepEqual(saved[0].medical.diagnoses, ['التوحد', 'تأخر النطق واللغة']);
+  assert.equal(saved[0].medical.severity, 'متوسطة');
 });
 
 test('two employees sending the same child at the same moment: only one is credited', async () => {
@@ -318,4 +290,6 @@ test('mark sent, new-count and the Excel sheet', async () => {
   await wb.xlsx.load(Buffer.from(await res.arrayBuffer()));
   const notes = wb.worksheets[0].getColumn(10).values.filter(Boolean);
   assert.ok(notes.includes('\'=HYPERLINK("http://x")'), 'formula stays text');
+  const diagnoses = wb.worksheets[0].getColumn(17).values.filter(Boolean);
+  assert.ok(diagnoses.includes('التوحد، تأخر النطق واللغة'));
 });

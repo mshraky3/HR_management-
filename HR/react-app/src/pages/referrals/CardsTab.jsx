@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Badge, Button, Card, DataTable, Pagination, SearchInput, Select, Toolbar, copyToClipboard, useConfirm,
+  Alert, Badge, Button, Card, DataTable, Pagination, SearchInput, Select, Toolbar, copyToClipboard,
 } from '../../ui';
 import { referralsAPI } from '../../utils/api';
 import { useNotification } from '../../contexts/NotificationContext';
-import { useAuth } from '../../contexts/AuthContext';
 import { normalizeSearch } from '../employees/employeeUtils';
 import PrintCards from './PrintCards';
 import { drawCard, cardUrl } from './cardImage';
-import { suspectEmail, whatsappNumber } from './labels';
+import { whatsappNumber } from './labels';
 
 const PAGE = 25;
 /** Cards drawn in one print run; more than this freezes a phone or an old laptop. */
@@ -21,26 +20,16 @@ export default function CardsTab() {
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [branch, setBranch] = useState('');
+  const [waitingOnly, setWaitingOnly] = useState('');
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const myCardUrl = `${window.location.origin}/my-card`;
-  const { confirm } = useConfirm();
-  const { markActivity } = useAuth();
-  const [mail, setMail] = useState({ cap: 0, sent_today: 0 });
-  const [mailing, setMailing] = useState(null); // { done, total } while a run is going
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
-
   const load = useCallback(async () => {
     setFailed(false);
     try {
       const r = await referralsAPI.cards();
       setCards(r.data.data || []);
-      if (r.data.mail) setMail(r.data.mail);
     } catch {
       setFailed(true);
     }
@@ -53,8 +42,9 @@ export default function CardsTab() {
   const rows = useMemo(() => {
     const q = normalizeSearch(search).trim();
     return (cards || []).filter((c) => (!branch || String(c.branch_id) === branch)
+      && (!waitingOnly || !c.opened_at)
       && (!q || normalizeSearch(`${c.name} ${c.id_or_residency_number} ${c.employee_id_number} ${c.phone_number} ${c.email} ${c.job_title}`).includes(q)));
-  }, [cards, search, branch]);
+  }, [cards, search, branch, waitingOnly]);
 
   const current = Math.min(page, Math.max(1, Math.ceil(rows.length / PAGE)));
 
@@ -64,52 +54,15 @@ export default function CardsTab() {
   };
 
   const send = (card) => {
-    const message = `السلام عليكم ${card.name}،\nهذه بطاقتك الخاصة. اعرض رمزها على أي أسرة لديها طفل يحتاج خدماتنا، وكل طفل جديد يسجَّل عبرها يُحسب لك:\n${cardUrl(card.code)}`;
+    const message = `السلام عليكم ${card.name}،\nهذه بطاقتك الخاصة. اعرض رمزها على أي أسرة لديها طفل يحتاج خدماتنا:\n${cardUrl(card.code)}`;
     window.open(`https://wa.me/${whatsappNumber(card.phone_number)}?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
     referralsAPI.markSent(card.id)
       .then((r) => setCards((list) => list.map((c) => (c.id === card.id ? { ...c, sent_at: r.data.data.sent_at } : c))))
       .catch(() => showError('تم فتح واتساب لكن تعذر تسجيل الإرسال'));
   };
 
-  const waiting = rows.filter((c) => c.email && !c.emailed_at && !suspectEmail(c.email));
-  const suspects = rows.filter((c) => c.email && !c.emailed_at && suspectEmail(c.email)).length;
-  const nextRun = Math.min(waiting.length, Math.max(0, mail.cap - mail.sent_today));
-
-  // one at a time: each card is drawn here and mailed by the server
-  const mailCards = async (list) => {
-    let done = 0;
-    let failures = 0;
-    let lastError = '';
-    setMailing({ done: 0, total: list.length });
-    for (const [i, card] of list.entries()) {
-      if (!alive.current) return;
-      markActivity(); // a long run must not end in the idle sign-out
-      try {
-        const r = await referralsAPI.emailCard(card.id, await drawCard(card));
-        done += 1;
-        failures = 0;
-        setCards((all) => all.map((c) => (c.id === card.id ? { ...c, emailed_at: r.data.data.emailed_at } : c)));
-        setMail((m) => ({ ...m, sent_today: m.sent_today + 1 }));
-      } catch (error) {
-        failures += 1;
-        lastError = error.response?.data?.message || 'تعذر الإرسال';
-        if ([424, 429].includes(error.response?.status) || failures >= 3) break;
-      }
-      setMailing({ done: i + 1, total: list.length });
-    }
-    setMailing(null);
-    if (done) showSuccess(`أُرسلت ${done} من ${list.length}`);
-    if (done < list.length) showError(lastError);
-  };
-
-  const mailNext = async () => {
-    const ok = await confirm({
-      title: 'إرسال البطاقات بالبريد',
-      message: `سترسل الآن ${nextRun} رسالة، في كل منها صورة بطاقة الموظف. يبقى بعدها ${waiting.length - nextRun}. الحد ${mail.cap} رسالة في اليوم، من حساب بريد منفصل لا تتأثر به رموز الدخول. لا تغادر هذه الصفحة حتى ينتهي الإرسال.`,
-      confirmText: 'إرسال',
-    });
-    if (ok) mailCards(waiting.slice(0, nextRun));
-  };
+  const collected = (cards || []).filter((c) => c.opened_at).length;
+  const groupMessage = `السلام عليكم،\nلكل موظف في مراكز الرعاية النهارية بطاقة خاصة. افتح الرابط، وأدخل رقم هويتك ورقم جوالك المسجل لدى الإدارة، ثم احفظ بطاقتك:\n${myCardUrl}`;
 
   const print = async (list) => {
     setPreparing(true);
@@ -130,21 +83,20 @@ export default function CardsTab() {
     { key: 'phone_number', header: 'الجوال', render: (c) => (c.phone_number ? <bdi>{c.phone_number}</bdi> : <Badge tone="warning">لا يوجد</Badge>) },
     { key: 'lead_count', header: 'طلبات', align: 'center' },
     {
-      key: 'emailed_at',
-      header: 'أُرسلت',
-      render: (c) => (c.emailed_at || c.sent_at ? (
+      key: 'opened_at',
+      header: 'أخذ بطاقته',
+      render: (c) => (
         <>
-          {c.emailed_at && <div>بريد {day(c.emailed_at)}</div>}
-          {c.sent_at && <div>واتساب {day(c.sent_at)}</div>}
+          {c.opened_at ? <Badge tone="success">{day(c.opened_at)}</Badge> : <Badge tone="neutral">لم يأخذها</Badge>}
+          {c.sent_at && <div className="ref-sub">واتساب {day(c.sent_at)}</div>}
         </>
-      ) : (c.email && suspectEmail(c.email) && <><Badge tone="warning">راجع البريد</Badge><div className="ref-sub"><bdi dir="ltr">{c.email}</bdi></div></>) || '—'),
+      ),
     },
     {
       key: 'actions',
       header: 'البطاقة',
       render: (c) => (
         <div className="ref-actions">
-          <Button size="sm" variant="soft" icon="mail" onClick={() => mailCards([c])} disabled={!c.email || Boolean(mailing)}>بريد</Button>
           <Button size="sm" variant="soft" icon="message" onClick={() => send(c)} disabled={!whatsappNumber(c.phone_number)}>واتساب</Button>
           <Button size="sm" variant="secondary" icon="link" onClick={() => copy(cardUrl(c.code))}>نسخ الرابط</Button>
           <Button size="sm" variant="secondary" icon="eye" href={cardUrl(c.code)} target="_blank" rel="noreferrer">عرض</Button>
@@ -155,17 +107,14 @@ export default function CardsTab() {
 
   return (
     <>
-      <Alert tone="info" title="البطاقات لموظفي مراكز الرعاية النهارية فقط" action={<Button size="sm" variant="secondary" icon="link" onClick={() => copy(myCardUrl)}>نسخ الرابط</Button>}>
-        زر «إرسال بالبريد» يرسل لكل موظف صورة بطاقته على دفعات يومية (أُرسل اليوم {mail.sent_today} من {mail.cap}). ومن لم تصله يمكنه طلبها من <bdi dir="ltr">{myCardUrl}</bdi>.
-        {suspects > 0 && <> عناوين بريد تبدو خاطئة: {suspects}. لن تُرسل ضمن الدفعة حتى تُصحَّح في ملف الموظف.</>}
+      <Alert tone="info" title="أرسل رابطاً واحداً لكل الموظفين" action={<Button size="sm" variant="secondary" icon="link" onClick={() => copy(groupMessage)}>نسخ الرسالة والرابط</Button>}>
+        يفتح الموظف <bdi dir="ltr">{myCardUrl}</bdi> ويدخل رقم هويته وجواله المسجل، فتظهر بطاقته. أخذ بطاقته {collected} من {(cards || []).length}. البطاقات لموظفي مراكز الرعاية النهارية فقط.
       </Alert>
       <Card flush>
         <Toolbar className="ref-toolbar">
           <SearchInput value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} onClear={() => setSearch('')} placeholder="الاسم أو الهوية أو الجوال أو البريد…" />
           <Select aria-label="المركز" value={branch} onChange={(e) => { setBranch(e.target.value); setPage(1); }} placeholder="كل المراكز" options={branches} />
-          <Button icon="mail" onClick={mailNext} loading={Boolean(mailing)} disabled={!nextRun}>
-            {mailing ? `جاري الإرسال ${mailing.done}/${mailing.total}` : `إرسال بالبريد (${nextRun})`}
-          </Button>
+          <Select aria-label="أخذ البطاقة" value={waitingOnly} onChange={(e) => { setWaitingOnly(e.target.value); setPage(1); }} placeholder="الكل" options={[{ value: '1', label: 'لم يأخذوا بطاقاتهم' }]} />
           <Button
             variant="secondary"
             icon="file"

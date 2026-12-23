@@ -36,7 +36,7 @@ export default function CardView() {
   const copyLink = async () => setCopied(Boolean(await copyToClipboard(formUrl(card.code))));
 
   return (
-    <PublicPage title={title} subtitle="اعرض الرمز للأسرة لتمسحه بكاميرا الجوال. كل طفل جديد يسجَّل عبره يُحسب لك.">
+    <PublicPage title={title} subtitle="إذا عرفت أسرة لديها طفل يحتاج خدماتنا، اعرض عليها الرمز لتمسحه بكاميرا الجوال.">
       <img className="ref-card-image" src={image} alt={`بطاقة ${card.name}`} />
       <Button variant="primary" block icon="download" href={image} download={`card-${card.code}.png`}>حفظ صورة البطاقة</Button>
       <Button variant="secondary" block icon="file" onClick={() => setPrinting([image])}>طباعة البطاقة</Button>

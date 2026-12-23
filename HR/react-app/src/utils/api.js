@@ -826,7 +826,6 @@ export const referralsAPI = {
   leaderboard: () => api.get('/api/referrals/leaderboard'),
   cards: () => api.get('/api/referrals/cards'),
   markSent: (employeeId) => api.post(`/api/referrals/cards/${employeeId}/sent`),
-  emailCard: (employeeId, image) => api.post(`/api/referrals/cards/${employeeId}/email`, { image }),
   exportSheet: () => api.get('/api/referrals/export', { responseType: 'blob' }),
 };
 

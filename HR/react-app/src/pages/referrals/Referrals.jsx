@@ -10,12 +10,14 @@ import { useNotification } from '../../contexts/NotificationContext';
 import RequestsTab from './RequestsTab';
 import RankingTab from './RankingTab';
 import CardsTab from './CardsTab';
+import ReportTab from './ReportTab';
 import './Referrals.css';
 
 export const REFERRALS_CHANGED = 'referrals-changed';
 
 const TABS = [
   { id: 'requests', label: 'طلبات الأسر' },
+  { id: 'report', label: 'التقرير الشهري' },
   { id: 'ranking', label: 'أكثر الموظفين استقطاباً' },
   { id: 'cards', label: 'بطاقات الموظفين' },
 ];
@@ -23,8 +25,6 @@ const TABS = [
 export default function Referrals() {
   const { showError } = useNotification();
   const [tab, setTab] = useState('requests');
-  // once opened, the cards stay mounted: looking at another tab must not stop a mail run
-  const [cardsOpened, setCardsOpened] = useState(false);
   const [leads, setLeads] = useState(null);
   const [failed, setFailed] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -65,11 +65,12 @@ export default function Referrals() {
           </>
         )}
       />
-      <Tabs items={TABS} value={tab} onChange={(id) => { setTab(id); if (id === 'cards') setCardsOpened(true); }} />
+      <Tabs items={TABS} value={tab} onChange={setTab} />
       <div role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'requests' && <RequestsTab leads={leads} failed={failed} reload={load} />}
         {tab === 'ranking' && <RankingTab />}
-        {cardsOpened && <div hidden={tab !== 'cards'}><CardsTab /></div>}
+        {tab === 'report' && <ReportTab leads={leads} failed={failed} reload={load} />}
+        {tab === 'cards' && <CardsTab />}
       </div>
     </Page>
   );
