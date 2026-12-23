@@ -123,6 +123,11 @@ const isCacheValid = (cacheEntry) => {
 // Get cache TTL based on endpoint
 // Dashboard and notification endpoints have NO CACHE for maximum freshness
 const getCacheTTL = (url) => {
+  // Families can send a request at any moment
+  if (url.includes('/api/referrals')) {
+    return CACHE_TTL.NONE;
+  }
+
   if (url.includes('/api/experience-letters')) {
     return CACHE_TTL.NONE;
   }
@@ -811,6 +816,18 @@ export const experienceLettersAPI = {
   reject: (id, note) => api.post(`/api/experience-letters/${id}/reject`, { note }),
   remove: (id) => api.delete(`/api/experience-letters/${id}`),
   pdf: (id) => api.get(`/api/experience-letters/${id}/pdf`, { responseType: 'blob' }),
+};
+
+// Referral cards (head office only; the public card pages use utils/publicApi.js)
+export const referralsAPI = {
+  leads: () => api.get('/api/referrals/leads'),
+  newCount: () => api.get('/api/referrals/new-count'),
+  update: (id, data) => api.patch(`/api/referrals/leads/${id}`, data),
+  leaderboard: () => api.get('/api/referrals/leaderboard'),
+  cards: () => api.get('/api/referrals/cards'),
+  markSent: (employeeId) => api.post(`/api/referrals/cards/${employeeId}/sent`),
+  emailCard: (employeeId, image) => api.post(`/api/referrals/cards/${employeeId}/email`, { image }),
+  exportSheet: () => api.get('/api/referrals/export', { responseType: 'blob' }),
 };
 
 // Students API

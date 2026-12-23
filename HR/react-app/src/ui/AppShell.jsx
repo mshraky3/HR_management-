@@ -10,6 +10,7 @@ import { Alert } from './feedback';
 import { findNavItem, navForUser, ROLE_LABELS } from './nav.config';
 import { watchUnlabeledControls } from '../utils/a11yLabels';
 import usePendingLetters from '../hooks/usePendingLetters';
+import useNewReferrals from '../hooks/useNewReferrals';
 
 const APP_NAME = 'نظام الموارد البشرية';
 const OPEN_GROUPS_KEY = 'hr.nav.openGroups';
@@ -125,6 +126,7 @@ export default function AppShell() {
 
   const groups = useMemo(() => navForUser(user), [user]);
   const pendingLetters = usePendingLetters(user, location.pathname);
+  const newReferrals = useNewReferrals(user, location.pathname);
   const active = useMemo(() => findNavItem(user, location.pathname), [user, location.pathname]);
 
   // A group is open when the user opened it, or when it holds the current page.
@@ -190,7 +192,7 @@ export default function AppShell() {
 
         <nav className="ui-sidebar-nav">
           {groups.map((g) => (
-            <SidebarGroup key={g.id} group={g} open={isGroupOpen(g)} onToggle={() => toggleGroup(g)} onNavigate={() => setDrawerOpen(false)} counts={{ pendingLetters }} />
+            <SidebarGroup key={g.id} group={g} open={isGroupOpen(g)} onToggle={() => toggleGroup(g)} onNavigate={() => setDrawerOpen(false)} counts={{ pendingLetters, newReferrals }} />
           ))}
         </nav>
 

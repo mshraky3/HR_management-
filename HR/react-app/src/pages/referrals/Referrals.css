@@ -1,0 +1,60 @@
+/* Public card pages */
+.ref-public {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16px;
+  background: var(--bg-secondary);
+  direction: rtl;
+}
+.ref-public-box {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 16px;
+}
+.ref-public-box h1 { margin: 0; font-size: 1.35rem; color: var(--primary-dark); }
+.ref-public-box header p { margin: 4px 0 0; color: var(--text-light); }
+.ref-public-box .ui-input { font-size: 16px; } /* smaller text makes iOS zoom the page */
+.ref-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ref-hp { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; opacity: 0; }
+.ref-card-image { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; }
+
+/* Head office page */
+.ref-toolbar { padding: 12px; }
+.ref-toolbar .ui-search { flex: 1 1 16rem; }
+.ref-toolbar .ui-select { width: auto; min-width: 11rem; flex: 0 1 auto; }
+.ref-sub { font-size: var(--font-size-sm); color: var(--text-muted); }
+.ref-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ref-details { margin: 0; display: grid; gap: 6px; }
+.ref-details > div { display: grid; grid-template-columns: 9rem 1fr; gap: 8px; }
+.ref-details dt { color: var(--text-muted); }
+.ref-details dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Printing cards: everything else is hidden while a sheet is in the page */
+.ref-print-sheet { display: none; }
+
+@media print {
+  body:has(> .ref-print-sheet) > *:not(.ref-print-sheet) { display: none !important; }
+  .ref-print-sheet {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 3mm 6mm;
+    direction: rtl;
+    justify-content: center;
+  }
+  .ref-print-sheet img {
+    width: 85.6mm;
+    height: 54mm;
+    outline: 0.2mm dashed #94a3b8;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

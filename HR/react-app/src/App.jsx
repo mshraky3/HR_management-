@@ -102,6 +102,11 @@ const TestEmails = lazyRetry(() => import("./pages/TestEmails"));
 const EmployeeExpiry = lazyRetry(() => import("./pages/EmployeeExpiry"));
 const YearCycle = lazyRetry(() => import("./pages/YearCycle"));
 const BranchArchive = lazyRetry(() => import("./pages/BranchArchive"));
+const Referrals = lazyRetry(() => import("./pages/referrals/Referrals"));
+// opened without signing in: the family form and the employee's card
+const FamilyForm = lazyRetry(() => import("./pages/referrals/FamilyForm"));
+const CardView = lazyRetry(() => import("./pages/referrals/CardView"));
+const MyCard = lazyRetry(() => import("./pages/referrals/MyCard"));
 
 // /branch-documents: operations managers get the multi-branch management screen, branch managers their own documents
 const BranchDocumentsRoute = () => {
@@ -131,6 +136,9 @@ const AppContent = () => {
     <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/r/:code" element={<FamilyForm />} />
+        <Route path="/card/:code" element={<CardView />} />
+        <Route path="/my-card" element={<MyCard />} />
         <Route path="/" element={<RootRedirect />} />
 
         <Route element={<RequireAuth />}>
@@ -170,6 +178,7 @@ const AppContent = () => {
             {/* head office only */}
             <Route element={<RequireRole roles={ROLES.MAIN} />}>
               <Route path="/year-cycle" element={<YearCycle />} />
+              <Route path="/referrals" element={<Referrals />} />
               <Route path="/employee-statistics-report" element={<EmployeeStatisticsReport />} />
               <Route path="/account-management" element={<AccountManagement />} />
               <Route path="/branch-ops-accounts" element={<BranchOpsAccounts />} />

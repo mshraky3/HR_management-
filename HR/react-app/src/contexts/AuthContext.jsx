@@ -418,13 +418,8 @@ export const AuthProvider = ({ children }) => {
   // Keep ref in sync so scheduleTimers/onStorage always call the latest logout
   logoutRef.current = logout;
 
-  // Keep-alive helper to mark activity (useful for API calls)
-  const markActivity = useCallback(() => {
-    try {
-      localStorage.setItem("lastActivity", String(Date.now()));
-      localStorage.setItem("activitySignal", String(Date.now()));
-    } catch (err) { }
-  }, []);
+  // Keep-alive for long work the person is waiting on. It must restart the idle timers, not only store the time.
+  const markActivity = userActivityHandler;
 
   const isMainManager = () => {
     return user?.role === "main_manager";

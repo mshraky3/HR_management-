@@ -154,6 +154,7 @@ export default function Login() {
                 </div>
               </FormField>
               <Button variant="primary" size="lg" type="submit" block loading={loading}>تسجيل الدخول</Button>
+              <Button variant="link" to="/my-card">موظف في مركز رعاية نهارية؟ احصل على بطاقتك</Button>
             </form>
           )}
 

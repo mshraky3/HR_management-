@@ -43,6 +43,7 @@ const MAIN_MANAGER = [
       { to: '/bus-transportation', label: 'الباصات', icon: 'bus' },
       { to: '/beneficiaries', label: 'المستفيدون', icon: 'graduation-cap' },
       { to: '/beneficiaries-archive', label: 'أرشيف المستفيدين', icon: 'archive' },
+      { to: '/referrals', label: 'استقطاب المستفيدين', icon: 'user-plus', badge: 'newReferrals' },
       { to: '/term-management', label: 'السنة الدراسية والفصول', icon: 'calendar' },
     ],
   },

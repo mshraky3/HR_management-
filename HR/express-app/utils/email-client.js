@@ -146,6 +146,14 @@ export function createEmailClient(cfg) {
     },
 
     /**
+     * Only the gateway's second provider account may carry it, so the main daily quota is not touched.
+     * A gateway without this path answers 404 and nothing is sent.
+     */
+    sendViaBackup(payload) {
+      return viaGateway('/api/v1/send/backup', payload);
+    },
+
+    /**
      * Tier B — structured event the gateway may merge into a digest.
      * Use for anything owner-facing.
      */
