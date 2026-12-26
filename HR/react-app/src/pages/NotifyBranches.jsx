@@ -180,7 +180,7 @@ export default function NotifyBranches() {
   const visibleBranches = useMemo(() => branches.filter((b) => b.branch_name.includes(branchQuery.trim())), [branches, branchQuery]);
 
   if (!isMainManager()) {
-    return <Page><PageHeader title="غير مصرح" /><Card><EmptyState icon="shield" title="هذه الصفحة متاحة فقط للمدير الرئيسي" /></Card></Page>;
+    return <Page><PageHeader title="غير مصرح" /><Card><EmptyState icon="shield" title="هذه الصفحة متاحة فقط للمقر الرئيسي" /></Card></Page>;
   }
 
   return (

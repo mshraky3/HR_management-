@@ -69,7 +69,7 @@ export default function BranchArchive() {
   return (
     <Page>
       <PageHeader title="من غادروا الفرع" subtitle="الموظفون الذين انتهت خدمتهم، مع السبب وتاريخ المغادرة" />
-      <Alert tone="info">لاستعادة موظف إلى الفرع تواصل مع المدير الرئيسي. السجل الكامل يظهر في ملف الموظف.</Alert>
+      <Alert tone="info">لاستعادة موظف إلى الفرع تواصل مع المقر الرئيسي. السجل الكامل يظهر في ملف الموظف.</Alert>
       <Card flush>
         <Toolbar>
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="ابحث بالاسم أو رقم الهوية…" />

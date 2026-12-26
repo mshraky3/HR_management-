@@ -169,7 +169,7 @@ export default function ExperienceLetters() {
         title="خطابات التعريف بالخبرة"
         subtitle={isMain
           ? `راجع خطابات الفروع واعتمدها${pending ? ` · ${pending} بانتظار الاعتماد` : ''}`
-          : 'أنشئ الخطاب وأرسله للاعتماد، ويظهر زر التحميل بعد اعتماد المدير الرئيسي'}
+          : 'أنشئ الخطاب وأرسله للاعتماد، ويظهر زر التحميل بعد اعتماد المقر الرئيسي'}
         actions={!editing && <Button variant="primary" icon="file-text" onClick={() => setEditing({})}>خطاب جديد</Button>}
       />
 

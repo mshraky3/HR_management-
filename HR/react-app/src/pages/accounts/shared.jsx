@@ -63,9 +63,19 @@ const EVENT_LABELS = {
   bad_password: ['كلمة مرور خاطئة', 'warning'],
   unknown_user: ['اسم مستخدم غير معروف', 'warning'],
   blocked_locked: ['محاولة أثناء القفل', 'danger'],
+  download: ['تنزيل ملف', 'warning'],
   password_changed: ['تغيير كلمة المرور', 'info'],
   change_password_bad_current: ['كلمة مرور حالية خاطئة عند التغيير', 'warning'],
 };
+
+const DOWNLOAD_LABELS = [
+  ['/branch-documents', 'مستندات الفروع'], ['/documents', 'مستند موظف'], ['/employee-expiry', 'التواريخ المنتهية'],
+  ['/employees/statistics', 'إحصائيات الموظفين'], ['/employees/certificates', 'شهادة موظف'], ['/employee-file', 'ملف موظف'],
+  ['/archive', 'الأرشيف'], ['/bus-transportation', 'الباصات'], ['/students-report', 'طلاب الباصات'], ['/beneficiaries', 'المستفيدون'],
+  ['/referrals', 'استقطاب المستفيدين'], ['/payroll', 'مسيرات الرواتب'], ['/experience-letters', 'خطاب خبرة'], ['/reports', 'تقرير'],
+  ['/branch-statistics', 'إحصائيات الفروع'], ['/branch-', 'سجلات الفروع'],
+];
+const downloadLabel = (path) => DOWNLOAD_LABELS.find(([start]) => path.startsWith(start))?.[1] || path;
 
 /** ActivityModal: recent sign-ins and failures of one account. `load` returns a promise of events. */
 export function ActivityModal({ open, onClose, title, load }) {
@@ -93,6 +103,7 @@ export function ActivityModal({ open, onClose, title, load }) {
                     <li key={i} className="ui-event">
                       <Badge tone={tone}>{label}</Badge>
                       <span className="ui-event-time">{formatDateTime(ev.created_at)}</span>
+                      {ev.detail && <span className="ui-cell-sub">{downloadLabel(ev.detail)}</span>}
                       {ev.ip_address && <bdi className="ui-event-ip">{ev.ip_address}</bdi>}
                     </li>
                   );

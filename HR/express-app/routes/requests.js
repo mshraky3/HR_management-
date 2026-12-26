@@ -34,13 +34,14 @@ router.get('/main-managers', requireManager, async (req, res) => {
       is_active: true
     });
 
+    // Only what the picker needs: these rows used to carry the accounts' passwords to every branch.
     res.json({
       success: true,
-      data: managers
+      data: managers.map(({ id, full_name }) => ({ id, full_name }))
     });
   } catch (error) {
     log.error('Error fetching main managers', { error: error.message, stack: error.stack });
-    handleRouteError(error, req, res, 'فشل جلب قائمة المديرين الرئيسيين');
+    handleRouteError(error, req, res, 'فشل جلب قائمة حسابات المقر الرئيسي');
   }
 });
 
@@ -57,7 +58,7 @@ router.post('/', requireRole('branch_manager'), uploadSingle, async (req, res) =
     if (!main_manager_id || !request_name || !request_text) {
       return res.status(400).json({
         success: false,
-        message: 'معرف المدير الرئيسي واسم الطلب ونص الطلب مطلوبة'
+        message: 'معرف المقر الرئيسي واسم الطلب ونص الطلب مطلوبة'
       });
     }
 
@@ -74,7 +75,7 @@ router.post('/', requireRole('branch_manager'), uploadSingle, async (req, res) =
     if (!mainManager || mainManager.role !== 'main_manager' || !mainManager.is_active) {
       return res.status(400).json({
         success: false,
-        message: 'المدير الرئيسي المحدد غير صحيح'
+        message: 'المقر الرئيسي المحدد غير صحيح'
       });
     }
 

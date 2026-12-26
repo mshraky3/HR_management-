@@ -58,7 +58,7 @@ router.use(authenticate);
  */
 router.get('/summary', requireManager, async (req, res) => {
     try {
-        const branchId = getScopedBranchFilter(req, { allowMultiple: false }) ?? undefined;
+        const branchId = getScopedBranchFilter(req, { allowMultiple: true }) ?? undefined;
 
         const summary = await getExpirySummary({ branchId });
 
@@ -76,7 +76,7 @@ router.get('/summary', requireManager, async (req, res) => {
  */
 router.get('/list', requireManager, async (req, res) => {
     try {
-        const branchId = getScopedBranchFilter(req, { allowMultiple: false }) ?? undefined;
+        const branchId = getScopedBranchFilter(req, { allowMultiple: true }) ?? undefined;
 
         const expiryType = req.query.expiry_type || undefined;
         const statusBucket = req.query.status_bucket || undefined;
@@ -117,7 +117,7 @@ router.get('/list', requireManager, async (req, res) => {
  */
 router.get('/export', requireMainManager, async (req, res) => {
     try {
-        const branchId = getScopedBranchFilter(req, { allowMultiple: false }) ?? undefined;
+        const branchId = getScopedBranchFilter(req, { allowMultiple: true }) ?? undefined;
         const expiryType = req.query.expiry_type || undefined;
         const statusBucket = req.query.status_bucket || undefined;
 

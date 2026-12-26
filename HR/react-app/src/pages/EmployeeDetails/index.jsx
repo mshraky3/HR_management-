@@ -20,7 +20,7 @@ import { isArchivedStatus } from "../employees/employeeUtils.js";
 const EmployeeDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isBranchManager, isMainManager, user } = useAuth();
+  const { isBranchManager, isMainManager, user, access } = useAuth();
   const { confirm } = useConfirm();
   const { showError, showSuccess, showWarning } = useNotification();
 
@@ -66,7 +66,7 @@ const EmployeeDetails = () => {
 
       const [employeeResponse, documentsResponse, branchesResponse] = await Promise.all([
         employeesAPI.getById(id),
-        employeesAPI.getDocuments(id),
+        access.can('employee_documents') ? employeesAPI.getDocuments(id) : { data: {} },
         branchesAPI.getAll({ is_active: true }),
       ]);
 
@@ -132,7 +132,7 @@ const EmployeeDetails = () => {
       if (document.mime_type && document.mime_type.startsWith('image/')) {
         try {
           // Always proxy through backend to use authenticated blob access
-          const response = await documentsAPI.download(document.id);
+          const response = await documentsAPI.view(document.id);
           if (response.data instanceof Blob) {
             const blobUrl = URL.createObjectURL(response.data);
             setPreviewUrl(blobUrl);
@@ -150,7 +150,7 @@ const EmployeeDetails = () => {
         }
       } else if (document.mime_type === 'application/pdf') {
         try {
-          const response = await documentsAPI.download(document.id);
+          const response = await documentsAPI.view(document.id);
           if (response.data instanceof Blob) {
             const blobUrl = URL.createObjectURL(response.data);
             const newWindow = window.open(blobUrl, '_blank');
@@ -357,11 +357,11 @@ const EmployeeDetails = () => {
 
   const tabs = [
     { id: 'data', label: 'البيانات', icon: 'user' },
-    { id: 'documents', label: 'المستندات', icon: 'file-text', count: documents.length },
+    access.can('employee_documents') && { id: 'documents', label: 'المستندات', icon: 'file-text', count: documents.length },
     { id: 'branches', label: 'الفروع', icon: 'building' },
     { id: 'history', label: 'السجل', icon: 'history' },
     { id: 'notes', label: 'الملاحظات', icon: 'note' },
-  ];
+  ].filter(Boolean);
 
   return (
     <Page>
@@ -371,7 +371,9 @@ const EmployeeDetails = () => {
         subtitle={[employee.job_title || employee.occupation, branchNames.join('، ')].filter(Boolean).join(' · ')}
         actions={(
           <>
-            <Button variant="secondary" icon="file-text" loading={generatingFile} onClick={handleGenerateFile}>ملف الموظف PDF</Button>
+            {(!access.isHr || access.canOpen('/employee-file')) && (
+              <Button variant="secondary" icon="file-text" loading={generatingFile} onClick={handleGenerateFile}>ملف الموظف PDF</Button>
+            )}
             {archived && isMainManager() && <Button variant="secondary" icon="restore" onClick={restoreEmployee}>استعادة</Button>}
             {canOffboard && <Button variant="outline" icon="archive" onClick={() => setOffboardOpen(true)}>إنهاء الخدمة</Button>}
             {canEdit && <Button variant="primary" icon="edit" onClick={handleOpenFullEdit}>تعديل البيانات</Button>}
@@ -390,7 +392,7 @@ const EmployeeDetails = () => {
         <Alert tone="warning" title="هذا الموظف مؤرشف">
           {employee.status_change_reason ? `السبب: ${employee.status_change_reason}. ` : ''}
           {employee.last_working_day ? `آخر يوم عمل: ${String(employee.last_working_day).slice(0, 10)}. ` : ''}
-          {isMainManager() ? 'يمكنك استعادته من الزر أعلاه.' : 'يمكن للمدير الرئيسي فقط استعادته.'}
+          {isMainManager() ? 'يمكنك استعادته من الزر أعلاه.' : 'يمكن للمقر الرئيسي فقط استعادته.'}
         </Alert>
       )}
 
@@ -398,7 +400,7 @@ const EmployeeDetails = () => {
         <Alert
           tone="warning"
           title="بيانات ناقصة"
-          action={canEdit ? <Button size="sm" variant="secondary" onClick={handleOpenFullEdit}>إكمال البيانات</Button> : null}
+          action={canEdit ? <Button size="sm" access="edit" variant="secondary" onClick={handleOpenFullEdit}>إكمال البيانات</Button> : null}
         >
           <ul className="ui-missing-list">
             {missingFields.map((f, i) => <li key={`${f}-${i}`}>{typeof f === 'string' ? f : f.label || f.field}</li>)}

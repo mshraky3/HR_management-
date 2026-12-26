@@ -26,7 +26,7 @@ import ExportsPanel from './beneficiaries/ExportsPanel';
 import RolloverPanel from './beneficiaries/RolloverPanel';
 
 const Beneficiaries = () => {
-    const { isMainManager, user } = useAuth();
+    const { isMainManager, user, access } = useAuth();
     const { showError, showSuccess, showWarning } = useNotification();
     const { confirm } = useConfirm();
     const navigate = useNavigate();
@@ -68,7 +68,7 @@ const Beneficiaries = () => {
 
     // Active tab. Main managers get the full set; branch managers only ever see
     // 'data' and — during the between-years window — 'rollover'.
-    const [activeTab, setActiveTab] = useState(isMainManager() ? 'staffing' : 'data');
+    const [activeTab, setActiveTab] = useState(isMainManager() && !access.limited ? 'staffing' : 'data');
     const [exportColumns, setExportColumns] = useState({
         sequence_number: true,
         enrollment_period: true,
@@ -147,9 +147,8 @@ const Beneficiaries = () => {
         if (!loading && (filters.term_id || activeTerm)) {
             loadBeneficiaries();
             if (isMainManager() && filters.term_id) {
-                loadStats();
+                if (!access.limited) { loadStats(); loadStaffingRequirements(); }
                 loadSubmissionStatus();
-                loadStaffingRequirements();
                 loadRolloverOverview(filters.term_id);
             }
             // A main manager's rollover view follows the branch filter; a branch
@@ -200,8 +199,8 @@ const Beneficiaries = () => {
                     // Load staffing/stats directly — don't rely on useEffect (race condition with loading flag)
                     const termId = currentTerm.id.toString();
                     Promise.all([
-                        beneficiariesAPI.getStaffingRequirements({ term_id: termId, include_free: includeFreeStudents, merge_therapy: mergeTherapy }).then(r => { if (r.data.success) setStaffingData(r.data.data || []); }),
-                        beneficiariesAPI.getStats({ term_id: termId, include_free: includeFreeStudents }).then(r => { if (r.data.success) setStats(r.data.data); }),
+                        !access.limited && beneficiariesAPI.getStaffingRequirements({ term_id: termId, include_free: includeFreeStudents, merge_therapy: mergeTherapy }).then(r => { if (r.data.success) setStaffingData(r.data.data || []); }),
+                        !access.limited && beneficiariesAPI.getStats({ term_id: termId, include_free: includeFreeStudents }).then(r => { if (r.data.success) setStats(r.data.data); }),
                         beneficiariesAPI.getSubmissionStatus({ term_id: termId, include_free: includeFreeStudents }).then(r => { if (r.data.success) setSubmissionStatus(r.data.data || []); }),
                         beneficiariesAPI.getRolloverOverview({ target_term_id: termId }).then(r => { if (r.data.success) setRolloverOverview(r.data.data || []); }),
                     ]).catch(err => console.error('Error loading main manager data:', err));
@@ -757,7 +756,7 @@ const Beneficiaries = () => {
             resetForm();
             setImportedFromBus(false);
             loadBeneficiaries();
-            if (isMainManager()) { loadStats(); loadStaffingRequirements(); }
+            if (isMainManager() && !access.limited) { loadStats(); loadStaffingRequirements(); }
             if (!isMainManager()) loadBranchStats(filters.term_id || activeTerm?.id);
             // Keeps the rollover checklist's "new beneficiaries added" count honest.
             if (rolloverStatus?.is_active) { loadRolloverStatus(); loadUnreviewedNew(); }
@@ -781,7 +780,7 @@ const Beneficiaries = () => {
             await beneficiariesAPI.delete(beneficiary.id);
             showSuccess('تم حذف المستفيد بنجاح');
             loadBeneficiaries();
-            if (isMainManager()) { loadStats(); loadStaffingRequirements(); }
+            if (isMainManager() && !access.limited) { loadStats(); loadStaffingRequirements(); }
             if (!isMainManager()) loadBranchStats(filters.term_id || activeTerm?.id);
         } catch (error) {
             const msg = error.response?.data?.message || 'فشل في حذف المستفيد';
@@ -980,16 +979,16 @@ const Beneficiaries = () => {
     const visibleTabs = [
         ...(isMainManager()
             ? [
-                { key: 'staffing', label: 'متطلبات التوظيف', icon: 'clipboard' },
+                !access.limited && { key: 'staffing', label: 'متطلبات التوظيف', icon: 'clipboard' },
                 { key: 'data', label: 'بيانات المستفيدين', icon: 'users' },
-                { key: 'stats', label: 'الإحصائيات', icon: 'chart' },
-                { key: 'exports', label: 'التصدير', icon: 'download' },
+                !access.limited && { key: 'stats', label: 'الإحصائيات', icon: 'chart' },
+                access.canSave(['contact', 'identity', 'medical'], { all: true }) && { key: 'exports', label: 'التصدير', icon: 'download' },
             ]
             : [{ key: 'data', label: 'بيانات المستفيدين', icon: 'users' }]),
         ...(rolloverAvailable || isMainManager()
             ? [{ key: 'rollover', label: 'مراجعة السنة الجديدة', icon: 'refresh' }]
             : []),
-    ];
+    ].filter(Boolean);
 
     // A tab can disappear (e.g. the rollover closes) while it is selected.
     const visibleTabKeys = visibleTabs.map(t => t.key).join(',');
@@ -1043,7 +1042,7 @@ const Beneficiaries = () => {
         value: t.id.toString(),
         label: `${t.term_name}${activeTerm && t.id === activeTerm.id ? ' (نشط)' : ''}`,
     }));
-    const showArchive = filters.term_id && activeTerm && filters.term_id !== activeTerm.id.toString();
+    const showArchive = !access.limited && filters.term_id && activeTerm && filters.term_id !== activeTerm.id.toString();
 
     const tabItems = visibleTabs.map((tab) => ({
         id: tab.key,

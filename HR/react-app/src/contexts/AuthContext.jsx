@@ -10,8 +10,10 @@ import {
   useEffect,
   useRef,
   useCallback,
+  useMemo,
 } from "react";
 import { authAPI } from "../utils/api";
+import { accessFor } from "../utils/access";
 
 // Ensure a single context instance even if Vite loads this module twice
 // (e.g. different dev query strings like `?v=dev` causing duplicate module ids).
@@ -426,9 +428,17 @@ export const AuthProvider = ({ children }) => {
     } catch (err) { }
   }, []);
 
+  // The head-office pages: the headquarters account, and HR managers within their permissions (`access`).
   const isMainManager = () => {
+    return user?.role === "main_manager" || user?.role === "hr_manager";
+  };
+
+  // The headquarters account only (accounts, passwords, permanent deletion)
+  const isHeadquarters = () => {
     return user?.role === "main_manager";
   };
+
+  const access = useMemo(() => accessFor(user), [user]);
 
   const isBranchManager = () => {
     return user?.role === "branch_manager";
@@ -448,6 +458,8 @@ export const AuthProvider = ({ children }) => {
     logout,
     markActivity,
     isMainManager,
+    isHeadquarters,
+    access,
     isBranchManager,
     isBranchOperationsManager,
     isAuthenticated: !!token,

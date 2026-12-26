@@ -295,7 +295,7 @@ export const Document = {
       }
 
       if (filters.branch_id) {
-        query = sql`${query} AND e.branch_id = ${filters.branch_id}`;
+        query = sql`${query} AND e.branch_id = ANY(${[].concat(filters.branch_id)}::int[])`;
       }
 
       query = sql`${query} ORDER BY ed.updated_at DESC, ed.uploaded_at DESC`;

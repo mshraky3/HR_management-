@@ -221,7 +221,7 @@ export default function YearCycle() {
           <>
             <Button variant="secondary" icon="refresh" onClick={load} loading={loading && Boolean(data)}>تحديث</Button>
             <Button variant="secondary" icon="download" onClick={() => exportCsv(rows)} disabled={!data}>تصدير</Button>
-            <Button variant="secondary" icon="calendar" onClick={() => { setDeadlines(Object.fromEntries(Object.entries(years).map(([t, y]) => [t, y.review_deadline ? String(y.review_deadline).slice(0, 10) : '']))); setDeadlineOpen(true); }} disabled={!data}>موعد الاعتماد</Button>
+            <Button access="edit" variant="secondary" icon="calendar" onClick={() => { setDeadlines(Object.fromEntries(Object.entries(years).map(([t, y]) => [t, y.review_deadline ? String(y.review_deadline).slice(0, 10) : '']))); setDeadlineOpen(true); }} disabled={!data}>موعد الاعتماد</Button>
             <Button variant="primary" icon="plus" onClick={() => setAssignOpen(true)}>إسناد مهمة</Button>
           </>
         )}

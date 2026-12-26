@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icon';
 import { EmptyState, ErrorState, TableSkeleton } from './feedback';
+import { useButtonRules } from './accessContext';
 
 /**
  * DataTable: the one table. Sticky header, sortable columns, optional row selection,
@@ -187,7 +188,8 @@ export function RowActions({ actions, label = 'المزيد من الإجراء�
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const menuId = useId();
-  const visible = actions.filter((a) => !a.hidden);
+  const hides = useButtonRules();
+  const visible = actions.filter((a) => !a.hidden && !hides?.(a));
 
   useEffect(() => {
     if (!open) return undefined;

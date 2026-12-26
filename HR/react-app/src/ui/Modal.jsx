@@ -44,6 +44,7 @@ export default function Modal({
 
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (e.target.closest?.('[data-own-escape]')) return; // e.g. a table cell being edited: Escape leaves the cell
         e.stopPropagation();
         onCloseRef.current?.();
         return;

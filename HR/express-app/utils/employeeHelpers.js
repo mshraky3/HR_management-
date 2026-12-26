@@ -223,6 +223,16 @@ export default {
  * True when the employee's primary branch or one of its linked branches
  * (employee_branches, loaded as employee.branches) is branchId.
  */
+/**
+ * May this account work with this employee? Branch managers: their branch. HR managers limited to some
+ * branches: any of those. Head office: everyone. (`employee` as returned by Employee.findById)
+ */
+export const canReachEmployee = (user, employee) => {
+  if (user?.role === 'branch_manager') return employeeHasBranchAccess(employee, user.branch_id);
+  const limited = user?.account_role === 'hr_manager' ? user.hr?.branchIds : null;
+  return limited ? limited.some((id) => employeeHasBranchAccess(employee, id)) : true;
+};
+
 export const employeeHasBranchAccess = (employee, branchId) => {
   if (!employee || !branchId) return false;
   if (

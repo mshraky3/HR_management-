@@ -26,7 +26,8 @@ import { getExtensionFromMimeType } from '../utils/fileUpload.js';
 import { uploadToBlob, deleteFromBlob, fetchBlobWithFallback } from '../utils/blobStorage.js';
 import { handleRouteError } from '../utils/routeErrorHandler.js';
 import { log } from '../utils/logger.js';
-import { employeeHasBranchAccess } from '../utils/employeeHelpers.js';
+import { canReachEmployee } from '../utils/employeeHelpers.js';
+import { limitedBranchIds } from '../middleware/hrGate.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,7 +55,7 @@ const directDownloadUrl = async (document) => {
 const checkEmployeeUploadAccess = async (req, employeeId) => {
   const employee = await Employee.findById(parseInt(employeeId));
   if (!employee) return { status: 404, message: 'الموظف غير موجود' };
-  if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+  if (!canReachEmployee(req.user, employee)) {
     return { status: 403, message: 'يمكنك فقط رفع مستندات لموظفي فرعك' };
   }
   return null;
@@ -121,7 +122,7 @@ router.get('/', async (req, res) => {
 
     let documents = [];
     // null = head office (unrestricted); a branch manager is limited to their own branch.
-    const branchScope = req.user.role === 'branch_manager' ? [Number(req.user.branch_id)] : null;
+    const branchScope = req.user.role === 'branch_manager' ? [Number(req.user.branch_id)] : limitedBranchIds(req.user);
 
     if (req.query.employee_id && req.query.employee_id !== 'null' && req.query.employee_id !== '') {
       const employeeId = parseInt(req.query.employee_id);
@@ -135,7 +136,7 @@ router.get('/', async (req, res) => {
         });
       }
 
-      if (req.user.role === 'branch_manager' && !(await employeeHasBranchAccess(employee, req.user.branch_id))) {
+      if (!canReachEmployee(req.user, employee)) {
         return res.status(403).json({
           success: false,
           message: 'تم رفض الوصول'
@@ -224,7 +225,7 @@ router.post(
 
     // Linked employees (employee_branches) count as the branch's own, same as
     // the employee edit route.
-    if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+    if (!canReachEmployee(req.user, employee)) {
       return res.status(403).json({
         success: false,
         message: 'يمكنك فقط رفع مستندات لموظفي فرعك'
@@ -373,7 +374,7 @@ router.get('/:id/download', async (req, res) => {
         message: 'الموظف المرتبط بهذا المستند غير موجود'
       });
     }
-    if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+    if (!canReachEmployee(req.user, employee)) {
       return res.status(403).json({
         success: false,
         message: 'تم رفض الوصول'
@@ -483,7 +484,7 @@ router.get('/:id/preview', async (req, res) => {
         message: 'الموظف المرتبط بهذا المستند غير موجود'
       });
     }
-    if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+    if (!canReachEmployee(req.user, employee)) {
       return res.status(403).json({
         success: false,
         message: 'تم رفض الوصول'
@@ -601,7 +602,7 @@ router.get('/:id', async (req, res) => {
       });
     }
 
-    if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+    if (!canReachEmployee(req.user, employee)) {
       return res.status(403).json({
         success: false,
         message: 'تم رفض الوصول'
@@ -638,7 +639,7 @@ router.put('/:id', async (req, res) => {
         message: 'الموظف المرتبط بهذا المستند غير موجود'
       });
     }
-    if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+    if (!canReachEmployee(req.user, employee)) {
       return res.status(403).json({
         success: false,
         message: 'تم رفض الوصول'
@@ -681,7 +682,7 @@ router.post('/:id/verify', async (req, res) => {
     if (req.user.role !== 'main_manager') {
       return res.status(403).json({
         success: false,
-        message: 'يمكن للمدير الرئيسي فقط التحقق من المستندات'
+        message: 'يمكن للمقر الرئيسي فقط التحقق من المستندات'
       });
     }
 
@@ -739,7 +740,7 @@ router.delete('/:id', async (req, res) => {
         message: 'الموظف المرتبط بهذا المستند غير موجود'
       });
     }
-    if (req.user.role === 'branch_manager' && !employeeHasBranchAccess(employee, req.user.branch_id)) {
+    if (!canReachEmployee(req.user, employee)) {
       return res.status(403).json({
         success: false,
         message: 'تم رفض الوصول'
@@ -750,7 +751,7 @@ router.delete('/:id', async (req, res) => {
     if (req.user.role !== 'main_manager') {
       return res.status(403).json({
         success: false,
-        message: 'يمكن للمدير الرئيسي فقط حذف المستندات'
+        message: 'يمكن للمقر الرئيسي فقط حذف المستندات'
       });
     }
 

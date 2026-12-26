@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { accessFor } from '../utils/access';
 import { experienceLettersAPI } from '../utils/api';
 
 const EVERY = 2 * 60 * 1000;
@@ -6,7 +7,8 @@ const EVERY = 2 * 60 * 1000;
 /** How many experience letters wait for the main manager (0 for everyone else). */
 export default function usePendingLetters(user, pathname) {
   const [count, setCount] = useState(0);
-  const isMain = user?.role === 'main_manager';
+  const access = accessFor(user);
+  const isMain = user?.role === 'main_manager' || (access.isHr && !access.limited && access.can('letters'));
 
   useEffect(() => {
     if (!isMain) { setCount(0); return undefined; }

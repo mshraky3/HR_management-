@@ -275,7 +275,7 @@ router.get('/:id/pdf', async (req, res) => {
     const letter = await loadLetter(req, res);
     if (!letter) return undefined;
     const approved = letter.status === 'approved';
-    if (!approved && !isMain(req)) return fail(res, 403, 'يتاح تحميل الخطاب بعد اعتماد المدير الرئيسي');
+    if (!approved && !isMain(req)) return fail(res, 403, 'يتاح تحميل الخطاب بعد اعتماد المقر الرئيسي');
     const assets = approved ? await loadAssets() : null;
     if (approved && !assets) return fail(res, 400, NO_ASSETS);
     const pdf = await buildExperienceLetterPdf(JSON.parse(letter.data), {

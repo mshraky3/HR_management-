@@ -6,6 +6,7 @@ import {
 } from '../../ui';
 import { employeesAPI } from '../../utils/api';
 import { useNotification } from '../../contexts/NotificationContext';
+import { useAuth } from '../../contexts/AuthContext';
 import OffboardModal from './OffboardModal';
 import ImportModal from './ImportModal';
 import { fullName, isDataComplete, normalizeSearch } from './employeeUtils';
@@ -36,6 +37,8 @@ export default function EmployeesView({
 }) {
   const navigate = useNavigate();
   const { showSuccess, showError } = useNotification();
+  const { access } = useAuth();
+  const canEdit = access.canEdit('employees');
 
   const [search, setSearch] = useState('');
   const [branchId, setBranchId] = useState('');
@@ -134,7 +137,7 @@ export default function EmployeesView({
       key: 'actions', header: 'الإجراءات', align: 'end',
       render: (e) => (
         <div className="ui-row-actions-group" onClick={(ev) => ev.stopPropagation()}>
-          <Button size="sm" variant={isDataComplete(e) ? 'soft' : 'primary'} onClick={() => onEdit(e)}>
+          <Button size="sm" access="edit" variant={isDataComplete(e) ? 'soft' : 'primary'} onClick={() => onEdit(e)}>
             {isDataComplete(e) ? 'تعديل' : 'إكمال البيانات'}
           </Button>
           <RowActions actions={[
@@ -183,7 +186,7 @@ export default function EmployeesView({
         )}
       />
 
-      {yearReviewActive && <Tabs items={tabs} value={activeTab} onChange={onTabChange} ariaLabel="أقسام الموظفين" />}
+      {yearReviewActive && canEdit && <Tabs items={tabs} value={activeTab} onChange={onTabChange} ariaLabel="أقسام الموظفين" />}
 
       {activeTab === 'year-review' ? yearReviewPanel : (
         <>
@@ -195,7 +198,7 @@ export default function EmployeesView({
               action={(
                 <div className="ui-inline-actions">
                   <Button size="sm" variant="primary" onClick={() => onView(focusEmployee)}>عرض</Button>
-                  <Button size="sm" variant="secondary" onClick={() => onEdit(focusEmployee)}>تعديل</Button>
+                  <Button size="sm" access="edit" variant="secondary" onClick={() => onEdit(focusEmployee)}>تعديل</Button>
                 </div>
               )}
             >
@@ -250,7 +253,7 @@ export default function EmployeesView({
               columns={columns}
               rows={pageRows}
               loading={loading}
-              selectable
+              selectable={canEdit}
               selectedKeys={selected}
               onSelectionChange={setSelected}
               sort={sort}

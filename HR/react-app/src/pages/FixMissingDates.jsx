@@ -590,7 +590,7 @@ const FixMissingDates = () => {
     return (
       <Page>
         <PageHeader title="البيانات غير الدقيقة" />
-        <Alert tone="warning">هذه الصفحة متاحة فقط للمدير الرئيسي</Alert>
+        <Alert tone="warning">هذه الصفحة متاحة فقط للمقر الرئيسي</Alert>
       </Page>
     );
   }

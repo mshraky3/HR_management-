@@ -90,7 +90,7 @@ export default function OpsDashboard() {
           {loading ? (
             <Card><Skeleton lines={4} height={16} /></Card>
           ) : rows.length === 0 ? (
-            <Card><EmptyState icon="building" title="لا توجد فروع معيّنة لك" description="تواصل مع المدير الرئيسي لتعيين الفروع." /></Card>
+            <Card><EmptyState icon="building" title="لا توجد فروع معيّنة لك" description="تواصل مع المقر الرئيسي لتعيين الفروع." /></Card>
           ) : totalMissing === 0 ? (
             <Card><EmptyState icon="check-circle" title="لا توجد مستندات ناقصة حالياً" description="كل الفروع المعيّنة لك مغطاة بالمستندات المطلوبة." /></Card>
           ) : (

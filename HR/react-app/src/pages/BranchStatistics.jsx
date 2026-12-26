@@ -33,7 +33,7 @@ async function reportErrorMessage(error) {
 }
 
 export default function BranchStatistics() {
-  const { isMainManager } = useAuth();
+  const { isMainManager, access } = useAuth();
   const { showError, showSuccess } = useNotification();
 
   const [statistics, setStatistics] = useState([]);
@@ -164,7 +164,7 @@ export default function BranchStatistics() {
   ];
 
   if (!isMainManager()) {
-    return <Page><PageHeader title="غير مصرح" /><Card><EmptyState icon="shield" title="هذه الصفحة متاحة فقط للمدير الرئيسي" /></Card></Page>;
+    return <Page><PageHeader title="غير مصرح" /><Card><EmptyState icon="shield" title="هذه الصفحة متاحة فقط للمقر الرئيسي" /></Card></Page>;
   }
 
   return (
@@ -176,7 +176,7 @@ export default function BranchStatistics() {
           <>
             <FormField label="الشهر" className="bs-inline"><Select value={String(selectedMonth)} onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))} options={MONTHS} /></FormField>
             <FormField label="السنة" className="bs-inline"><Input type="number" min="2020" max="2100" value={selectedYear} onChange={(e) => setSelectedYear(parseInt(e.target.value, 10) || selectedYear)} /></FormField>
-            <Button variant="primary" icon="download" loading={generatingReport} onClick={generateReport}>تقرير Excel</Button>
+            {access.canSave([], { all: true }) && <Button variant="primary" icon="download" loading={generatingReport} onClick={generateReport}>تقرير Excel</Button>}
             <Button variant="secondary" icon="mail" to="/test-emails">اختبار البريد</Button>
           </>
         )}

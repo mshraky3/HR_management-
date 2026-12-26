@@ -30,10 +30,11 @@ const formatDate = (value) => {
 };
 
 export default function Suggestions() {
-  const { isMainManager, user } = useAuth();
+  const { isMainManager, user, access } = useAuth();
   const { showError, showSuccess, showWarning } = useNotification();
   const { confirm } = useConfirm();
   const isMain = isMainManager();
+  const showStats = isMain && !access.limited; // the totals cover every branch
 
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +83,7 @@ export default function Suggestions() {
         if (isMain) {
           const branchesRes = await branchesAPI.getAll();
           if (!cancelled) setBranches(branchesRes.data.data || []);
-          await loadStats();
+          if (showStats) await loadStats();
         }
       } catch (error) {
         console.error('Error loading initial data:', error);
@@ -150,7 +151,7 @@ export default function Suggestions() {
       if (res.data.success) {
         showSuccess('تم تحديث حالة الاقتراح بنجاح');
         setEdit(null);
-        await Promise.all([loadSuggestions(), loadStats()]);
+        await Promise.all([loadSuggestions(), showStats && loadStats()]);
       } else {
         showError(res.data.message || 'فشل في تحديث الاقتراح');
       }
@@ -169,7 +170,7 @@ export default function Suggestions() {
       if (res.data.success) {
         showSuccess('تم حذف الاقتراح بنجاح');
         await loadSuggestions();
-        if (isMain) await loadStats();
+        if (showStats) await loadStats();
       } else {
         showError(res.data.message || 'فشل في حذف الاقتراح');
       }
@@ -223,7 +224,7 @@ export default function Suggestions() {
         </Alert>
       )}
 
-      {isMain && (
+      {showStats && (
         <>
           <div className="ui-grid-stats">
             <StatCard label="إجمالي الاقتراحات" value={stats?.overall?.total || 0} icon="message" tone="primary" loading={loading && !stats} />

@@ -64,6 +64,8 @@ const lazyRetry = (importer) =>
 const Dashboard = lazyRetry(() => import("./pages/Dashboard"));
 const AccountManagement = lazyRetry(() => import("./pages/AccountManagement"));
 const BranchOpsAccounts = lazyRetry(() => import("./pages/BranchOpsAccounts"));
+const HrAccounts = lazyRetry(() => import("./pages/HrAccounts"));
+const Tools = lazyRetry(() => import("./pages/tools/Tools"));
 const Branches = lazyRetry(() => import("./pages/Branches"));
 const Employees = lazyRetry(() => import("./pages/Employees"));
 const EmployeeDetails = lazyRetry(() => import("./pages/EmployeeDetails/index.jsx"));
@@ -182,6 +184,8 @@ const AppContent = () => {
               <Route path="/employee-statistics-report" element={<EmployeeStatisticsReport />} />
               <Route path="/account-management" element={<AccountManagement />} />
               <Route path="/branch-ops-accounts" element={<BranchOpsAccounts />} />
+              <Route path="/hr-accounts" element={<HrAccounts />} />
+              <Route path="/tools" element={<Tools />} />
               <Route path="/branches" element={<Branches />} />
               <Route path="/employee-transfer" element={<EmployeeTransfer />} />
               <Route path="/branch-documents-report" element={<BranchDocumentsReport />} />

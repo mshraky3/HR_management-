@@ -12,6 +12,7 @@ import {
   clearCache,
 } from "../utils/api";
 import { useAuth } from "../contexts/AuthContext";
+import { isMasked } from "../utils/access";
 import { useNotification } from "../contexts/NotificationContext";
 import { useConfirm, Button, Alert, Icon, Spinner } from '../ui';
 import { DEFAULT_BANK_PLACEHOLDER } from "../components/BankSelect";
@@ -62,7 +63,7 @@ const Employees = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { isMainManager, user } = useAuth();
+  const { isMainManager, user, access } = useAuth();
   const { showError, showSuccess, showWarning, _showInfo } = useNotification();
   const { confirm } = useConfirm();
   const [employees, setEmployees] = useState([]);
@@ -513,10 +514,20 @@ const Employees = () => {
       return;
     }
 
+    // An HR manager account edits without seeing some values (they arrive masked or empty): those are not
+    // checked here and never sent back, so the stored value stays as it is.
+    const kindOf = {
+      phone_number: "contact", email: "contact", national_address: "contact",
+      id_or_residency_number: "identity", passport_number: "identity",
+      bank_iban: "financial", bank_name: "financial",
+    };
+    const isHidden = (field) => Boolean(editingEmployee) && Boolean(kindOf[field]) && !access.shows(kindOf[field])
+      && (!formData[field] || isMasked(formData[field]) || formData[field] === DEFAULT_BANK_PLACEHOLDER);
+
     // Validate id_or_residency_number is provided (REQUIRED)
     if (
-      !formData.id_or_residency_number ||
-      formData.id_or_residency_number.trim() === ""
+      !isHidden("id_or_residency_number") && (!formData.id_or_residency_number ||
+      formData.id_or_residency_number.trim() === "")
     ) {
       showWarning("⚠️ رقم الهوية/الإقامة مطلوب\n\nيرجى إدخال رقم الهوية الوطنية (للسعوديين) أو رقم الإقامة (لغير السعوديين).\n\n• رقم الهوية: 10 أرقام تبدأ بـ 1\n• رقم الإقامة: 10 أرقام تبدأ بـ 2");
       setSaving(false);
@@ -547,14 +558,14 @@ const Employees = () => {
     // The system will track incomplete employees and show them in Dashboard
 
     // Validate bank name is changed from default (for both new and editing)
-    if (formData.bank_name === DEFAULT_BANK_PLACEHOLDER) {
+    if (formData.bank_name === DEFAULT_BANK_PLACEHOLDER && !isHidden("bank_name")) {
       showWarning("⚠️ اسم البنك مطلوب\n\nيرجى اختيار البنك من القائمة المنسدلة في قسم البيانات البنكية.\n\nالبنك مطلوب لتحويل الراتب الشهري.");
       setSaving(false);
       return;
     }
 
     // Validate bank name and IBAN are both provided if one is provided
-    if (formData.bank_iban || formData.bank_name) {
+    if ((formData.bank_iban || formData.bank_name) && !isHidden("bank_iban") && !isHidden("bank_name")) {
       if (formData.bank_iban && !formData.bank_name) {
         showWarning("⚠️ اسم البنك مطلوب\n\nتم إدخال رقم الآيبان لكن لم يتم اختيار البنك.\nيرجى اختيار البنك من القائمة.");
         setSaving(false);
@@ -609,6 +620,7 @@ const Employees = () => {
 
     // Check required fields
     for (const [field, label] of Object.entries(requiredFields)) {
+      if (isHidden(field)) continue;
       if (!formData[field] || formData[field].toString().trim() === "") {
         showWarning(`الحقل "${label}" مطلوب`);
         setSaving(false);
@@ -670,7 +682,7 @@ const Employees = () => {
 
     // Validate passport fields for non-Saudis (required)
     if (!isSaudiNationality) {
-      if (!formData.passport_number || formData.passport_number.trim() === "") {
+      if (!isHidden("passport_number") && (!formData.passport_number || formData.passport_number.trim() === "")) {
         showWarning("⚠️ بيانات جواز السفر مطلوبة\n\nللموظفين غير السعوديين: يرجى إدخال رقم جواز السفر.\n\nالرقم موجود في الصفحة الأولى من الجواز.");
         setSaving(false);
         return;
@@ -762,7 +774,7 @@ const Employees = () => {
       if (!isMainManager() && user?.branch_id) {
         formData.branch_id = user.branch_id;
       } else if (isMainManager() && selectedBranchType) {
-        // للمدير الرئيسي: اختيار أول فرع من النوع المختار
+        // للمقر الرئيسي: اختيار أول فرع من النوع المختار
         const firstBranch = branches.find(
           (b) => b.branch_type === selectedBranchType && b.is_active,
         );
@@ -811,6 +823,7 @@ const Employees = () => {
     };
 
     for (const [field, { max, label }] of Object.entries(fieldLengths)) {
+      if (isHidden(field)) continue;
       if (formData[field] && typeof formData[field] === "string") {
         // Special validation for national_address - must be exactly 8 characters if provided
         if (
@@ -1050,6 +1063,10 @@ const Employees = () => {
         const statusToUpdate = data.status;
         delete data.status;
 
+        for (const field of Object.keys(kindOf)) if (isHidden(field)) delete data[field];
+        if (!access.shows("identity")) delete data.employee_id_number;
+        if (!access.shows("financial")) for (const field of salaryFields) if (!data[field]) delete data[field];
+
         const updateResponse = await employeesAPI.update(editingEmployee.id, {
           ...data,
           expected_updated_at: editingEmployee.updated_at,
@@ -1057,7 +1074,7 @@ const Employees = () => {
         employee = { id: editingEmployee.id };
         const ignored = updateResponse?.data?.ignored_fields || [];
         if (ignored.length > 0) {
-          showWarning("رقم الهوية/الإقامة لا يغيّره إلا المدير الرئيسي، لذلك لم يتم تغييره.");
+          showWarning("رقم الهوية/الإقامة لا يغيّره إلا المقر الرئيسي، لذلك لم يتم تغييره.");
         }
 
         // Update status separately if it changed (only for main manager)
@@ -1771,7 +1788,7 @@ const Employees = () => {
         }
       };
 
-      loadExistingDocuments();
+      if (access.can("employee_documents")) loadExistingDocuments();
     },
     [branchesMap],
   );
@@ -2118,7 +2135,7 @@ const Employees = () => {
                           }
                           required
                           readOnly={Boolean(editingEmployee) && !isMainManager()}
-                          title={editingEmployee && !isMainManager() ? "لا يغيّر رقم الهوية إلا المدير الرئيسي" : undefined}
+                          title={editingEmployee && !isMainManager() ? "لا يغيّر رقم الهوية إلا المقر الرئيسي" : undefined}
                           placeholder={isSaudi() ? "رقم الهوية" : "رقم الإقامة"}
                         />
                       </div>

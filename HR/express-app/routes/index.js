@@ -94,6 +94,7 @@ router.use('/experience-letters', lazy(() => import('./experience-letters.js')))
 router.use('/cron', lazy(() => import('./cron.js')));
 router.use('/public/referrals', lazy(() => import('./referrals-public.js')));
 router.use('/referrals', lazy(() => import('./referrals.js')));
+router.use('/tools', lazy(() => import('./tools.js')));
 
 export default router;
 

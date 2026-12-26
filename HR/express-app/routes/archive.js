@@ -194,12 +194,12 @@ router.get('/employee-documents/all', async (req, res) => {
     if (req.user?.role !== 'main_manager') {
       return res.status(403).json({
         success: false,
-        message: 'يمكن للمدير الرئيسي فقط الوصول إلى المستندات المؤرشفة'
+        message: 'يمكن للمقر الرئيسي فقط الوصول إلى المستندات المؤرشفة'
       });
     }
 
     const { Document } = await import('../models/Document.js');
-    const scopedBranchId = getScopedBranchFilter(req, { allowMultiple: false });
+    const scopedBranchId = getScopedBranchFilter(req, { allowMultiple: true });
 
     const filters = {
       branch_id: scopedBranchId || undefined,
@@ -236,7 +236,7 @@ router.delete('/employee-documents/:id', async (req, res) => {
     if (req.user?.role !== 'main_manager') {
       return res.status(403).json({
         success: false,
-        message: 'يمكن للمدير الرئيسي فقط حذف المستندات المؤرشفة'
+        message: 'يمكن للمقر الرئيسي فقط حذف المستندات المؤرشفة'
       });
     }
 
@@ -335,7 +335,7 @@ router.delete('/:id', async (req, res) => {
     if (req.user?.role !== 'main_manager') {
       return res.status(403).json({
         success: false,
-        message: 'يمكن للمدير الرئيسي فقط حذف الموظفين نهائياً'
+        message: 'يمكن للمقر الرئيسي فقط حذف الموظفين نهائياً'
       });
     }
 
@@ -453,7 +453,7 @@ router.get('/statistics', async (req, res) => {
     query = sql`${query} 
       GROUP BY b.branch_name, b.branch_type, e.status, e.academic_year, 
                DATE_TRUNC('month', e.created_at), DATE_TRUNC('month', e.status_changed_at)
-      ORDER BY b.branch_name, e.academic_year DESC, e.status_changed_at DESC
+      ORDER BY b.branch_name, e.academic_year DESC, status_change_month DESC
     `;
 
     const stats = await query;

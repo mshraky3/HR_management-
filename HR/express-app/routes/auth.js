@@ -18,6 +18,7 @@ import { User } from '../models/User.js';
 import { Branch } from '../models/Branch.js';
 import { Request } from '../models/Request.js';
 import { generateToken, signOtpSession, verifyOtpSession } from '../utils/jwt.js';
+import { loadHrAccess } from '../middleware/hrGate.js';
 import sql from '../config/database.js';
 import { log } from '../utils/logger.js';
 import { sendNotificationEmail } from '../utils/emailService.js';
@@ -66,6 +67,14 @@ function userPayload(account, extra = {}) {
     must_change_password: Boolean(account.must_change_password),
     ...extra
   };
+}
+
+/** What the app needs to build an HR manager's menu. The server checks every request again (middleware/hrGate.js). */
+async function hrProfile(userId, role) {
+  if (role !== 'hr_manager') return {};
+  const [row] = await sql`SELECT permissions FROM users WHERE id = ${userId}`;
+  const { permissions, branchIds } = await loadHrAccess(userId, row?.permissions);
+  return { permissions, assigned_branches: branchIds };
 }
 
 function branchAccount(branch) {
@@ -199,7 +208,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       return await startOtpLogin(req, res, 'user', account, account.email, account.full_name || account.username);
     }
 
-    // --- head office (and any other user role): token right away -------------
+    // --- head office, HR managers (and any other user role): token right away -------------
     await registerLoginSuccess('user', account.id);
     await logLoginEvent('user', account.id, username, 'login_ok', req);
 
@@ -220,7 +229,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       success: true,
       message: 'تم تسجيل الدخول بنجاح',
       token,
-      user: userPayload(account)
+      user: userPayload(account, await hrProfile(account.id, account.role))
     });
   } catch (error) {
     log.error('Login error', { error: error.message });
@@ -434,7 +443,8 @@ router.get('/me', authenticate, async (req, res) => {
         created_at: user.created_at,
         branch_type: user.branch_type || null,
         must_change_password: Boolean(user.must_change_password),
-        ...(assigned_branches !== null && { assigned_branches })
+        ...(assigned_branches !== null && { assigned_branches }),
+        ...(await hrProfile(user.id, user.role))
       }
     });
   } catch (error) {

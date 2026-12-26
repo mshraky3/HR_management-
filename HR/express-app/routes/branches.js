@@ -114,7 +114,7 @@ router.put('/my-branch',
         if (current?.email && newEmail !== current.email) {
           return res.status(403).json({
             success: false,
-            message: 'لا يمكن تغيير البريد الإلكتروني مباشرة. أرسل طلب تحديث البريد إلى المسؤول الرئيسي.'
+            message: 'لا يمكن تغيير البريد الإلكتروني مباشرة. أرسل طلب تحديث البريد إلى المقر الرئيسي.'
           });
         }
       }

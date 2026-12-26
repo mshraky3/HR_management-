@@ -8,6 +8,7 @@ import { log } from '../utils/logger.js';
 import { ensureBranchRecordTables } from './branchRecordsSchema.js';
 import { ensureExperienceLetterTables } from './experienceLettersSchema.js';
 import { ensureReferralTables } from './referralsSchema.js';
+import { ensureHrAccountSchema } from './hrAccountsSchema.js';
 
 /**
  * Create all database tables
@@ -60,7 +61,7 @@ export async function initializeDatabase() {
       id SERIAL PRIMARY KEY,
       username VARCHAR(255) UNIQUE NOT NULL,
       password VARCHAR(255) NOT NULL,
-      role VARCHAR(50) NOT NULL CHECK (role IN ('main_manager', 'branch_manager', 'branch_operations_manager')),
+      role VARCHAR(50) NOT NULL CHECK (role IN ('main_manager', 'branch_manager', 'branch_operations_manager', 'hr_manager')),
       branch_id INTEGER,
       full_name VARCHAR(255) NOT NULL,
       email VARCHAR(255),
@@ -96,7 +97,7 @@ export async function initializeDatabase() {
             ALTER TABLE users DROP CONSTRAINT users_role_check;
           END IF;
           ALTER TABLE users ADD CONSTRAINT users_role_check
-            CHECK (role IN ('main_manager', 'branch_manager', 'branch_operations_manager'));
+            CHECK (role IN ('main_manager', 'branch_manager', 'branch_operations_manager', 'hr_manager'));
         END $$;`,
         'Updated users role CHECK constraint to include branch_operations_manager'
       );
@@ -2081,6 +2082,7 @@ export async function initializeDatabase() {
     await ensureBranchRecordTables(sql);
     await ensureExperienceLetterTables(sql);
     await ensureReferralTables(sql);
+    await ensureHrAccountSchema(sql);
 
     return { success: true, message: 'Database initialization completed successfully' };
 

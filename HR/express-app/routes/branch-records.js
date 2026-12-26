@@ -23,6 +23,7 @@ import {
 } from '../middleware/upload.js';
 import { validateDateFields } from '../middleware/dateValidation.js';
 import { loadAssignedBranches } from '../middleware/authorization.js';
+import { limitedBranchIds } from '../middleware/hrGate.js';
 import { resolveBranchAccessFromScope } from '../utils/policyScope.js';
 import { presignR2Put } from '../utils/r2Storage.js';
 import { isValidMimeType } from '../utils/validators.js';
@@ -97,7 +98,7 @@ export function createBranchRecordRouter(spec) {
 
   /** Branch ids the caller may see; null means all (main manager). */
   const visibleBranchIds = (req) => {
-    if (req.user?.role === 'main_manager') return null;
+    if (req.user?.role === 'main_manager') return limitedBranchIds(req.user);
     return req.scope?.branch?.allowedIds || [];
   };
 

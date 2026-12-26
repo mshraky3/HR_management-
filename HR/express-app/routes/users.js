@@ -13,10 +13,15 @@ import sql from '../config/database.js';
 import { resolveBranchAccessFromScope } from '../utils/policyScope.js';
 import { handleRouteError } from '../utils/routeErrorHandler.js';
 import { log } from '../utils/logger.js';
+import { healAndRetry } from '../database/criticalSchema.js';
+import { normalizePermissions, SECTIONS, SENSITIVE } from '../services/hrPermissions.js';
+import { recordAudit, actorFromReq } from '../services/auditService.js';
 
 const router = express.Router();
 
-const MANAGED_ROLES = ['main_manager', 'branch_operations_manager'];
+const MANAGED_ROLES = ['main_manager', 'branch_operations_manager', 'hr_manager'];
+// The older account pages list and create these two; HR managers have their own endpoints (/hr-managers)
+const BASIC_ROLES = ['main_manager', 'branch_operations_manager'];
 
 // All routes require authentication and main manager role
 router.use(authenticate);
@@ -38,8 +43,8 @@ function generateTempPassword() {
 // List accounts. ?role= filters; ?status=active|disabled|all (default active; ?is_active=true|false still works)
 router.get('/', async (req, res) => {
   try {
-    const role = req.query.role && MANAGED_ROLES.includes(req.query.role) ? req.query.role : null;
-    const filters = { role: role || MANAGED_ROLES };
+    const role = req.query.role && BASIC_ROLES.includes(req.query.role) ? req.query.role : null;
+    const filters = { role: role || BASIC_ROLES };
 
     const status = req.query.status;
     if (status === 'all') {
@@ -101,6 +106,115 @@ router.get('/branch-ops/list', async (req, res) => {
   }
 });
 
+// ---- HR manager accounts (/hr-managers), declared above /:id ------------------------------------------------------
+
+/** Reads permissions and branches from the form; returns { error } or { permissions, branchIds }. */
+async function readHrAccess(body) {
+  const permissions = normalizePermissions(body?.permissions);
+  if (!Object.keys(permissions.sections).length) return { error: 'اختر قسماً واحداً على الأقل يستطيع الحساب فتحه' };
+  if (permissions.all_branches) return { permissions, branchIds: [] };
+  const wanted = [...new Set((Array.isArray(body?.branch_ids) ? body.branch_ids : []).map(parseId).filter(Boolean))];
+  const rows = wanted.length ? await sql`SELECT id FROM branches WHERE id = ANY(${wanted}::int[]) AND is_active = true` : [];
+  if (!rows.length) return { error: 'اختر فرعاً واحداً على الأقل، أو اختر جميع الفروع' };
+  return { permissions, branchIds: rows.map((r) => r.id) };
+}
+
+async function saveHrAccess(tx, userId, { permissions, branchIds }, assignedBy) {
+  await tx`UPDATE users SET permissions = ${tx.json(permissions)}, updated_at = NOW() WHERE id = ${userId}`;
+  await tx`DELETE FROM user_branch_assignments WHERE user_id = ${userId} AND NOT (branch_id = ANY(${branchIds}::int[]))`;
+  if (branchIds.length) {
+    await tx`
+      INSERT INTO user_branch_assignments (user_id, branch_id, assigned_by)
+      SELECT ${userId}, b.id, ${assignedBy} FROM branches b WHERE b.id = ANY(${branchIds}::int[])
+      ON CONFLICT (user_id, branch_id) DO NOTHING`;
+  }
+}
+
+/** Name, username and e-mail from the form (falling back to `existing`), or { error }. */
+function readHrIdentity(body, existing = {}) {
+  const text = (key) => String(body?.[key] ?? existing[key] ?? '').trim();
+  const identity = { username: text('username'), full_name: text('full_name'), email: text('email') || null };
+  if (!identity.username || !identity.full_name) return { error: 'الاسم واسم المستخدم مطلوبان' };
+  if (identity.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity.email)) return { error: 'صيغة البريد الإلكتروني غير صحيحة' };
+  return identity;
+}
+
+const isTaken = (error) => error.code === '23505';
+const TAKEN_MESSAGE = 'اسم المستخدم أو البريد مستخدم لحساب آخر';
+
+// Accounts with their permissions and branches, plus the list of sections for the form
+router.get('/hr-managers', async (req, res) => {
+  try {
+    const rows = await healAndRetry(() => sql`
+      SELECT u.id, u.username, u.full_name, u.email, u.is_active, u.created_at, u.last_login_at, u.locked_until,
+             u.must_change_password, u.permissions,
+             COALESCE((SELECT json_agg(json_build_object('branch_id', b.id, 'branch_name', b.branch_name, 'branch_type', b.branch_type) ORDER BY b.branch_name)
+                       FROM user_branch_assignments uba JOIN branches b ON b.id = uba.branch_id AND b.is_active = true
+                       WHERE uba.user_id = u.id), '[]') AS assigned_branches
+      FROM users u WHERE u.role = 'hr_manager' ORDER BY u.is_active DESC, u.created_at DESC`);
+    res.json({
+      success: true,
+      data: {
+        accounts: rows.map((r) => ({ ...r, permissions: normalizePermissions(r.permissions) })),
+        sections: SECTIONS,
+        sensitive: SENSITIVE,
+      },
+    });
+  } catch (error) {
+    handleRouteError(error, req, res, 'فشل جلب حسابات الموارد البشرية');
+  }
+});
+
+router.post('/hr-managers', async (req, res) => {
+  try {
+    const identity = readHrIdentity(req.body);
+    if (identity.error) return res.status(400).json({ success: false, message: identity.error });
+    const password = String(req.body?.password || '');
+    if (password.length < 6) return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' });
+    const access = await readHrAccess(req.body);
+    if (access.error) return res.status(400).json({ success: false, message: access.error });
+    if (await User.usernameTaken(identity.username)) {
+      return res.status(400).json({ success: false, message: 'اسم المستخدم موجود مسبقاً، اختر اسماً آخر' });
+    }
+
+    const user = await healAndRetry(() => sql.begin(async (tx) => {
+      const created = await User.create({ ...identity, password, role: 'hr_manager', created_by: req.user.id }, tx);
+      await saveHrAccess(tx, created.id, access, req.user.id);
+      return created;
+    }));
+    await recordAudit({ entityType: 'account', entityId: user.id, action: 'create', actor: actorFromReq(req), changes: access });
+    res.status(201).json({ success: true, data: { ...user, permissions: access.permissions } });
+  } catch (error) {
+    if (isTaken(error)) return res.status(400).json({ success: false, message: TAKEN_MESSAGE });
+    handleRouteError(error, req, res, 'فشل إنشاء الحساب');
+  }
+});
+
+// Name, username, e-mail, permissions and branches. Applies on the account's next click; no sign-out needed.
+router.put('/hr-managers/:id', async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const existing = id ? await User.findByIdAny(id) : null;
+    if (!existing || existing.role !== 'hr_manager') return res.status(404).json({ success: false, message: 'الحساب غير موجود' });
+    const identity = readHrIdentity(req.body, existing);
+    if (identity.error) return res.status(400).json({ success: false, message: identity.error });
+    const access = await readHrAccess(req.body);
+    if (access.error) return res.status(400).json({ success: false, message: access.error });
+    if (identity.username !== existing.username && await User.usernameTaken(identity.username, { excludeUserId: id })) {
+      return res.status(400).json({ success: false, message: 'اسم المستخدم موجود مسبقاً، اختر اسماً آخر' });
+    }
+    await sql.begin(async (tx) => {
+      await tx`UPDATE users SET ${tx(identity, 'username', 'full_name', 'email')} WHERE id = ${id}`;
+      await saveHrAccess(tx, id, access, req.user.id);
+    });
+    await recordAudit({ entityType: 'account', entityId: id, action: 'permissions', actor: actorFromReq(req), changes: access });
+    res.json({ success: true, data: { id, ...identity, permissions: access.permissions } });
+  } catch (error) {
+    if (isTaken(error)) return res.status(400).json({ success: false, message: TAKEN_MESSAGE });
+    handleRouteError(error, req, res, 'فشل حفظ الحساب');
+  }
+});
+
 // Get user by ID (disabled accounts included)
 router.get('/:id', async (req, res) => {
   try {
@@ -122,10 +236,17 @@ router.get('/:id/activity', async (req, res) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ success: false, message: 'Invalid id' });
+    // sign-ins, and the files an HR manager downloaded (written by middleware/hrGate.js)
     const events = await sql`
-      SELECT event, ip_address, user_agent, created_at
-      FROM login_events
-      WHERE account_kind = 'user' AND account_id = ${id}
+      SELECT * FROM (
+        SELECT event, ip_address, user_agent, created_at::timestamptz AS created_at, NULL AS detail
+        FROM login_events
+        WHERE account_kind = 'user' AND account_id = ${id}
+        UNION ALL
+        SELECT 'download', ip_address, NULL, created_at::timestamptz, changes->>'path'
+        FROM audit_log
+        WHERE entity_type = 'account' AND entity_id = ${id} AND action = 'download'
+      ) e
       ORDER BY created_at DESC
       LIMIT 50
     `;
@@ -142,7 +263,11 @@ router.post('/',
   validateRequired(['username', 'password', 'full_name']),
   async (req, res) => {
     try {
-      const role = req.body.role && MANAGED_ROLES.includes(req.body.role) ? req.body.role : 'main_manager';
+      // An unknown role is refused: falling back to head office would hand out a full account by mistake.
+      if (req.body.role && !BASIC_ROLES.includes(req.body.role)) {
+        return res.status(400).json({ success: false, message: 'نوع الحساب غير صحيح' });
+      }
+      const role = req.body.role || 'main_manager';
 
       if (String(req.body.password).length < 6) {
         return res.status(400).json({ success: false, message: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' });
@@ -262,7 +387,7 @@ async function checkDeactivationAllowed(req, target) {
   }
   if (target.role === 'main_manager' && target.is_active) {
     const others = await User.countActiveMainManagers(target.id);
-    if (others === 0) return 'لا يمكن تعطيل آخر حساب للمسؤول الرئيسي';
+    if (others === 0) return 'لا يمكن تعطيل آخر حساب للمقر الرئيسي';
   }
   return null;
 }

@@ -12,7 +12,7 @@ import { log } from './logger.js';
  * Returns rows with: employee info, branch info, expiry_type, expiry_date, days_until_expiry, status_bucket.
  *
  * @param {Object} opts
- * @param {number} [opts.branchId] - Filter to a single branch
+ * @param {number|number[]} [opts.branchId] - Filter to one or several branches
  * @param {string} [opts.expiryType] - Filter to a specific expiry type
  * @param {string} [opts.statusBucket] - 'expired' | 'within_30_days' | 'within_90_days' | 'ok'
  * @param {number} [opts.limit]
@@ -22,7 +22,7 @@ import { log } from './logger.js';
 export async function getEmployeeExpiries({ branchId, expiryType, statusBucket, limit, offset } = {}) {
   try {
     // Build branch filter fragment
-    const branchFilter = branchId ? sql`AND e.branch_id = ${branchId}` : sql``;
+    const branchFilter = branchId ? sql`AND e.branch_id = ANY(${[].concat(branchId)}::int[])` : sql``;
 
     // Unified CTE that normalizes all expiry sources
     const rows = await sql`
@@ -226,7 +226,7 @@ export async function getEmployeeExpiries({ branchId, expiryType, statusBucket, 
  */
 export async function getExpirySummary({ branchId } = {}) {
   try {
-    const branchFilter = branchId ? sql`AND e.branch_id = ${branchId}` : sql``;
+    const branchFilter = branchId ? sql`AND e.branch_id = ANY(${[].concat(branchId)}::int[])` : sql``;
 
     const rows = await sql`
       WITH expiry_union AS (

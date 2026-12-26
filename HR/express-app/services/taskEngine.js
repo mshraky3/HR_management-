@@ -469,7 +469,7 @@ async function headOfficeTasks(branch) {
     section: 'head_office',
     severity: 'important',
     title: t.title,
-    description: t.description || 'مهمة من الإدارة الرئيسية.',
+    description: t.description || 'مهمة من المقر الرئيسي.',
     total: 1,
     remaining: 1,
     done: false,

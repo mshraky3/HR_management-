@@ -6,12 +6,14 @@ import { useState, useEffect } from 'react';
 import { Page, PageHeader, Card, Toolbar, FormField, Select, Button, Tabs, Spinner, EmptyState } from '../ui';
 import { beneficiariesAPI, branchesAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
+import { useAuth } from '../contexts/AuthContext';
 import { downloadFile } from '../utils/downloadFile';
 import DataPanel from './beneficiaries/DataPanel';
 import StatsPanel from './beneficiaries/StatsPanel';
 import './Beneficiaries.css';
 
 export default function BeneficiariesArchive() {
+  const { access } = useAuth();
   const { showError, showSuccess } = useNotification();
 
   const [beneficiaries, setBeneficiaries] = useState([]);
@@ -52,6 +54,7 @@ export default function BeneficiariesArchive() {
       } catch {
         showError('فشل في تحميل الأرشيف');
       }
+      if (access.limited) return; // the totals cover every branch
       try {
         const res = await beneficiariesAPI.getStats({ term_id: filters.term_id });
         if (res.data.success) setStats(res.data.data);
@@ -81,7 +84,7 @@ export default function BeneficiariesArchive() {
       <PageHeader
         title="أرشيف المستفيدين"
         subtitle="بيانات المستفيدين المؤرشفة من الفصول السابقة"
-        actions={filters.term_id ? <Button variant="primary" icon="download" onClick={exportExcel}>تصدير Excel</Button> : null}
+        actions={filters.term_id && access.canSave(['contact', 'identity', 'medical'], { all: true }) ? <Button variant="primary" icon="download" onClick={exportExcel}>تصدير Excel</Button> : null}
       />
 
       {termsWithData.length === 0 ? (
@@ -111,7 +114,7 @@ export default function BeneficiariesArchive() {
 
           {filters.term_id && (
             <>
-              <Tabs value={view} onChange={setView} items={[{ id: 'table', label: 'الجدول', icon: 'clipboard' }, { id: 'stats', label: 'الإحصائيات', icon: 'chart' }]} ariaLabel="طريقة العرض" />
+              {!access.limited && <Tabs value={view} onChange={setView} items={[{ id: 'table', label: 'الجدول', icon: 'clipboard' }, { id: 'stats', label: 'الإحصائيات', icon: 'chart' }]} ariaLabel="طريقة العرض" />}
               {view === 'stats'
                 ? <StatsPanel stats={stats} submissionStatus={[]} />
                 : <DataPanel beneficiaries={beneficiaries} isMain canEdit={false} activeTerm={null} searchQuery={search} onSearch={setSearch} />}

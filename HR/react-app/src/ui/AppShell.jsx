@@ -11,6 +11,7 @@ import { findNavItem, navForUser, ROLE_LABELS } from './nav.config';
 import { watchUnlabeledControls } from '../utils/a11yLabels';
 import usePendingLetters from '../hooks/usePendingLetters';
 import useNewReferrals from '../hooks/useNewReferrals';
+import { AccessContext, buttonRules } from './accessContext';
 
 const APP_NAME = 'نظام الموارد البشرية';
 const OPEN_GROUPS_KEY = 'hr.nav.openGroups';
@@ -115,7 +116,7 @@ function SidebarGroup({ group, open, onToggle, onNavigate, counts }) {
  * with the page title and the user menu, and the routed page in <Outlet/>.
  */
 export default function AppShell() {
-  const { user, logout } = useAuth();
+  const { user, logout, access } = useAuth();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -128,6 +129,10 @@ export default function AppShell() {
   const pendingLetters = usePendingLetters(user, location.pathname);
   const newReferrals = useNewReferrals(user, location.pathname);
   const active = useMemo(() => findNavItem(user, location.pathname), [user, location.pathname]);
+
+  // HR manager accounts: buttons for what the account may not do disappear on every page
+  const readOnly = access.readOnly(location.pathname);
+  const rules = useMemo(() => buttonRules(access, readOnly), [access, readOnly]);
 
   // A group is open when the user opened it, or when it holds the current page.
   const isGroupOpen = useCallback((g) => (
@@ -244,7 +249,8 @@ export default function AppShell() {
 
         <main id="main-content" className="ui-main" ref={mainRef} tabIndex={-1}>
           <div className="ui-content">
-            <Outlet />
+            {readOnly && <p className="ui-readonly-note"><Icon name="eye" size={16} /> حسابك للاطلاع فقط في هذه الصفحة</p>}
+            <AccessContext.Provider value={rules}><Outlet /></AccessContext.Provider>
           </div>
         </main>
       </div>

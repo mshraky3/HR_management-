@@ -1,0 +1,6 @@
+.hrh-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; }
+.hrh-link { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; font-weight: 600; transition: border-color var(--transition-fast), background var(--transition-fast); }
+.hrh-link span:first-of-type { flex: 1; }
+.hrh-link svg { color: var(--primary); flex: none; }
+.hrh-link:hover { border-color: var(--primary); background: var(--bg-hover); }
+.hrh-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

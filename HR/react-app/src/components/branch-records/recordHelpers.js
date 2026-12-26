@@ -169,7 +169,7 @@ export function useRecordFiles(api) {
     const win = isImage ? null : window.open('', '_blank');
     try {
       setPreviewLoading(row.id);
-      const response = await api.download(row.id);
+      const response = await api.view(row.id);
       if (!(response.data instanceof Blob)) throw new Error('Invalid response format');
       const url = URL.createObjectURL(response.data);
       if (isImage) {

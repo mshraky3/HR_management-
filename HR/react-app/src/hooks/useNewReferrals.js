@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { accessFor } from '../utils/access';
 import { referralsAPI } from '../utils/api';
 
 const EVERY = 2 * 60 * 1000;
@@ -6,7 +7,8 @@ const EVERY = 2 * 60 * 1000;
 /** How many family requests nobody has started on (0 for everyone but the main manager). */
 export default function useNewReferrals(user, pathname) {
   const [count, setCount] = useState(0);
-  const isMain = user?.role === 'main_manager';
+  const access = accessFor(user);
+  const isMain = user?.role === 'main_manager' || (access.isHr && !access.limited && access.can('referrals'));
 
   useEffect(() => {
     if (!isMain) { setCount(0); return undefined; }

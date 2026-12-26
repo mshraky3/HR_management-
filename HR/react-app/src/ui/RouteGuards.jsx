@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Spinner } from './feedback';
 import { EmptyState } from './feedback';
 import Button from './Button';
+import { accessFor } from '../utils/access';
 
 export const ROLES = {
   MAIN: ['main_manager'],
@@ -47,10 +48,15 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Lets only the listed roles through; everyone else lands on their dashboard. */
+/**
+ * Lets only the listed roles through; everyone else lands on their dashboard.
+ * An HR manager account goes by its own permissions instead of the lists (utils/access.js).
+ */
 export function RequireRole({ roles }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   if (!user) return <Outlet />; // user record still arriving; the API enforces the real rule
+  if (user.role === 'hr_manager') return accessFor(user).canOpen(pathname) ? <Outlet /> : <Navigate to="/dashboard" replace />;
   if (!roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
   return <Outlet />;
 }

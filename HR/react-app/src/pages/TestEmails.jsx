@@ -10,7 +10,7 @@ import { adminAPI } from '../utils/api';
 import './TestEmails.css';
 
 const CHANNELS = [
-  { key: 'manager', icon: 'bell', title: 'إشعار المدير الرئيسي', text: 'رسالة اختبار إلى بريد المدير الرئيسي للتحقق من وصول الإشعارات', recipient: 'Sharaksa@gmail.com' },
+  { key: 'manager', icon: 'bell', title: 'إشعار المقر الرئيسي', text: 'رسالة اختبار إلى بريد المقر الرئيسي للتحقق من وصول الإشعارات', recipient: 'Sharaksa@gmail.com' },
   { key: 'developer', icon: 'alert', title: 'تقرير خطأ للمطوّر', text: 'رسالة اختبار بتنسيق تقرير الأخطاء للتحقق من وصول تنبيهات المطوّر', recipient: 'alshraky3@gmail.com' },
 ];
 
@@ -21,7 +21,7 @@ export default function TestEmails() {
   const [results, setResults] = useState(null);
 
   if (!isMainManager()) {
-    return <Page><PageHeader title="غير مصرح" /><Alert tone="warning">هذه الصفحة متاحة فقط للمدير الرئيسي</Alert></Page>;
+    return <Page><PageHeader title="غير مصرح" /><Alert tone="warning">هذه الصفحة متاحة فقط للمقر الرئيسي</Alert></Page>;
   }
 
   const send = async () => {

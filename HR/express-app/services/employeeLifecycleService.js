@@ -74,7 +74,7 @@ export function assertTransitionAllowed(actor, employee, toStatus) {
     }
     if (fromArchived) {
       throw new LifecycleError(
-        'الموظف مؤرشف. يمكن للمدير العام فقط استعادته من الأرشيف.',
+        'الموظف مؤرشف. يمكن للمقر الرئيسي فقط استعادته من الأرشيف.',
         'ONLY_MAIN_MANAGER_RESTORES',
         403
       );

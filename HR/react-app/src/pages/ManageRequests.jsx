@@ -110,7 +110,7 @@ export default function ManageRequests() {
     return (
       <Page>
         <PageHeader title="إدارة الطلبات" />
-        <Card><EmptyState icon="inbox" title="هذه الصفحة متاحة فقط للمدير الرئيسي" /></Card>
+        <Card><EmptyState icon="inbox" title="هذه الصفحة متاحة فقط للمقر الرئيسي" /></Card>
       </Page>
     );
   }

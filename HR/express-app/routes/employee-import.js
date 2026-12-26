@@ -10,6 +10,7 @@ import express from 'express';
 import multer from 'multer';
 import { authenticate } from '../middleware/auth.js';
 import { requireManager } from '../middleware/authorization.js';
+import { limitedBranchIds } from '../middleware/hrGate.js';
 import { handleRouteError } from '../utils/routeErrorHandler.js';
 import { actorFromReq } from '../services/auditService.js';
 import { buildTemplate, parseWorkbook, previewRows, commitRows, MAX_IMPORT_ROWS } from '../services/employeeImportService.js';
@@ -26,6 +27,8 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 async function resolveBranch(req) {
   const id = req.user.role === 'branch_manager' ? Number(req.user.branch_id) : parseInt(req.body?.branch_id ?? req.query?.branch_id, 10);
   if (!Number.isInteger(id)) return { error: 'اختر الفرع' };
+  const limited = limitedBranchIds(req.user);
+  if (limited && !limited.includes(id)) return { error: 'هذا الفرع خارج الفروع المسموحة لحسابك' };
   const [branch] = await sql`SELECT id, branch_name, is_active FROM branches WHERE id = ${id}`;
   if (!branch || branch.is_active === false) return { error: 'الفرع غير موجود أو غير مفعل' };
   return { branch };

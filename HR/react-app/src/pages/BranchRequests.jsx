@@ -197,7 +197,7 @@ export default function BranchRequests() {
             <RequestCard
               key={request.id}
               request={request}
-              whoLabel="المدير الرئيسي"
+              whoLabel="المقر الرئيسي"
               who={request.main_manager_name}
               actions={request.status === 'pending' ? (
                 <Button size="sm" variant="ghost" icon="trash" className="rq-danger" onClick={() => remove(request)}>حذف</Button>
@@ -220,12 +220,12 @@ export default function BranchRequests() {
         )}
       >
         <form id="rq-form" onSubmit={submit} className="ui-form-stack" noValidate>
-          <FormField label="المدير الرئيسي" required>
+          <FormField label="حساب المقر الرئيسي" required>
             <Select
               value={form.main_manager_id}
               onChange={(e) => setForm({ ...form, main_manager_id: e.target.value })}
               options={mainManagers.map((m) => ({ value: String(m.id), label: m.full_name || m.username }))}
-              placeholder="اختر المدير الرئيسي"
+              placeholder="اختر حساب المقر الرئيسي"
             />
           </FormField>
 

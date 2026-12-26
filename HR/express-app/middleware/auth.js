@@ -7,6 +7,8 @@ import { verifyToken, accountKindForRole } from '../utils/jwt.js';
 import sql from '../config/database.js';
 import { log } from '../utils/logger.js';
 import { attachRequestScope } from './requestScope.js';
+import { enforceHrAccess } from './hrGate.js';
+import { healAndRetry } from '../database/criticalSchema.js';
 
 /**
  * Authenticate user via JWT token
@@ -54,11 +56,11 @@ export const authenticate = async (req, res, next) => {
           };
         }
       } else {
-        const [dbUser] = await sql`
-          SELECT id, username, role, branch_id, is_active, token_version
+        const [dbUser] = await healAndRetry(() => sql`
+          SELECT id, username, role, branch_id, is_active, token_version, permissions
           FROM users
           WHERE id = ${decoded.id}
-        `;
+        `);
         user = dbUser || null;
       }
     } catch (userCheckError) {
@@ -113,6 +115,9 @@ export const authenticate = async (req, res, next) => {
       kind,
       existsInDb: kind !== 'branch'
     };
+
+    // HR managers: page permissions, branch limits and hidden data are enforced here, for every route
+    if (user.role === 'hr_manager' && !(await enforceHrAccess(req, res, user.permissions))) return;
 
     await attachRequestScope(req);
 

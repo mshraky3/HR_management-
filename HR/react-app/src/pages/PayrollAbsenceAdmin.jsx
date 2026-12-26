@@ -8,6 +8,7 @@ import {
 } from '../ui';
 import { payrollAbsenceAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
+import { useAuth } from '../contexts/AuthContext';
 import { downloadFile } from '../utils/downloadFile';
 import './PayrollAbsence.css';
 
@@ -30,6 +31,7 @@ const STATUS = {
 const statusOf = (status) => STATUS[status] || { text: 'عد تنازلي', tone: 'warning' };
 
 export default function PayrollAbsenceAdmin() {
+  const { access } = useAuth();
   const { confirm } = useConfirm();
   const { showError, showSuccess } = useNotification();
 
@@ -182,10 +184,10 @@ export default function PayrollAbsenceAdmin() {
         <Toolbar>
           <Button variant="secondary" onClick={() => setSelected(allSelected ? new Set() : new Set(branches.map((b) => b.branch_id)))} disabled={loading || branches.length === 0}>{allSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'}</Button>
           <Badge tone="info"><bdi>{selected.size}</bdi> محدد</Badge>
-          <Button variant="primary" icon="refresh" loading={processing === 'reopen'} disabled={Boolean(processing) || selected.size === 0} onClick={reopen}>فتح إدخال يدوي</Button>
-          <Button variant="secondary" icon="lock" loading={processing === 'close'} disabled={Boolean(processing) || selected.size === 0} onClick={close}>إغلاق الإدخال</Button>
-          <Button variant="secondary" icon="download" loading={processing === 'export'} disabled={Boolean(processing) || selected.size === 0} onClick={exportExcel}>تصدير إكسل</Button>
-          <Button variant="danger" icon="restore" loading={processing === 'reset'} disabled={Boolean(processing) || !cycleId} onClick={reset} className="pa-push">إعادة تعيين الشهر</Button>
+          <Button access="edit" variant="primary" icon="refresh" loading={processing === 'reopen'} disabled={Boolean(processing) || selected.size === 0} onClick={reopen}>فتح إدخال يدوي</Button>
+          <Button access="edit" variant="secondary" icon="lock" loading={processing === 'close'} disabled={Boolean(processing) || selected.size === 0} onClick={close}>إغلاق الإدخال</Button>
+          {access.canSave(['identity']) && <Button variant="secondary" icon="download" loading={processing === 'export'} disabled={Boolean(processing) || selected.size === 0} onClick={exportExcel}>تصدير إكسل</Button>}
+          {!access.limited && <Button variant="danger" icon="restore" loading={processing === 'reset'} disabled={Boolean(processing) || !cycleId} onClick={reset} className="pa-push">إعادة تعيين الشهر</Button>}
         </Toolbar>
         <DataTable
           columns={columns}

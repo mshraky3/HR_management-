@@ -10,6 +10,7 @@ import { resolveBranchAccessFromScope } from '../utils/policyScope.js';
 import { reportTermIds } from '../utils/reportTerms.js';
 import { requireAnyManager, checkBranchAccess, loadAssignedBranches } from '../middleware/authorization.js';
 import { validateRequired } from '../middleware/validation.js';
+import { limitedBranchIds } from '../middleware/hrGate.js';
 import { BusTransportation } from '../models/BusTransportation.js';
 import { BusRegistrationData } from '../models/BusRegistrationData.js';
 import { DriverLicenseData } from '../models/DriverLicenseData.js';
@@ -58,7 +59,9 @@ router.get('/', async (req, res) => {
     }
 
     // Branch managers only see their own branch's buses
-    const scopedBranchId = getScopedBranchFilter(req, { allowMultiple: false });
+    // (an HR manager limited to several branches is handled below, like an operations manager)
+    const severalBranches = limitedBranchIds(req.user) && !req.scope.branch.requestedIds.length;
+    const scopedBranchId = severalBranches ? null : getScopedBranchFilter(req, { allowMultiple: false });
     if (scopedBranchId) {
       filters.branch_id = scopedBranchId;
     }
@@ -87,7 +90,7 @@ router.get('/', async (req, res) => {
     }
 
     // Branch operations managers only see their assigned branches
-    if (req.user.role === 'branch_operations_manager' && req.user.assigned_branches) {
+    if ((req.user.role === 'branch_operations_manager' || limitedBranchIds(req.user)) && req.user.assigned_branches) {
       if (filters.branch_id) {
         if (!req.user.assigned_branches.includes(filters.branch_id)) {
           return res.json({ success: true, data: [] });

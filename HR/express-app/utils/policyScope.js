@@ -66,7 +66,8 @@ export const resolveBranchAccessFromScope = (scope, requestedBranchId) => {
     if (branchId === null) {
         // No explicit branch given. Main managers must specify one; other roles
         // fall back to their own already-resolved branch (mirrors copy-from-term).
-        if (scope.user.role === 'main_manager') {
+        // An HR manager may have several branches, so guessing "the first one" would write to the wrong branch.
+        if (scope.user.role === 'main_manager' || scope.user.role === 'hr_manager') {
             return { allowed: false, reason: 'invalid_branch_id', effectiveBranchId: null };
         }
 

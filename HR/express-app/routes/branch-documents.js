@@ -1014,7 +1014,7 @@ router.post("/generate-payroll-report", authenticate, async (req, res) => {
     if (req.user.role !== "main_manager") {
       return res.status(403).json({
         success: false,
-        message: "تم رفض الوصول. يمكن للمديرين الرئيسيين فقط إنشاء التقارير.",
+        message: "تم رفض الوصول. يمكن للمقر الرئيسي فقط إنشاء التقارير.",
       });
     }
 
@@ -1585,7 +1585,7 @@ router.post("/generate-pdf-by-type", authenticate, async (req, res) => {
     if (req.user.role !== "main_manager") {
       return res.status(403).json({
         success: false,
-        message: "تم رفض الوصول. يمكن للمديرين الرئيسيين فقط إنشاء التقارير.",
+        message: "تم رفض الوصول. يمكن للمقر الرئيسي فقط إنشاء التقارير.",
       });
     }
 
@@ -1941,7 +1941,7 @@ router.post("/generate-pdf-by-branch", authenticate, async (req, res) => {
     if (req.user.role !== "main_manager") {
       return res.status(403).json({
         success: false,
-        message: "تم رفض الوصول. يمكن للمديرين الرئيسيين فقط إنشاء التقارير.",
+        message: "تم رفض الوصول. يمكن للمقر الرئيسي فقط إنشاء التقارير.",
       });
     }
 
@@ -2304,7 +2304,7 @@ router.post("/generate-pdf-stats", authenticate, async (req, res) => {
     if (req.user.role !== "main_manager") {
       return res.status(403).json({
         success: false,
-        message: "تم رفض الوصول. يمكن للمديرين الرئيسيين فقط إنشاء التقارير.",
+        message: "تم رفض الوصول. يمكن للمقر الرئيسي فقط إنشاء التقارير.",
       });
     }
 
@@ -2458,7 +2458,7 @@ router.post("/generate-pdf-documents", authenticate, async (req, res) => {
     if (req.user.role !== "main_manager") {
       return res.status(403).json({
         success: false,
-        message: "تم رفض الوصول. يمكن للمديرين الرئيسيين فقط إنشاء التقارير.",
+        message: "تم رفض الوصول. يمكن للمقر الرئيسي فقط إنشاء التقارير.",
       });
     }
 

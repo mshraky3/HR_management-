@@ -59,6 +59,11 @@ export default defineConfig({
           ) {
             return "charts-vendor";
           }
+          // The file readers and writers of the Tools page load only when a file is opened or saved; Vite
+          // splits them by their dynamic import(), so they must not be pulled into the shared vendor chunk.
+          if (["xlsx", "exceljs", "pdfjs-dist"].includes(pkg)) {
+            return undefined;
+          }
           // Other vendor libraries
           return "vendor";
         },

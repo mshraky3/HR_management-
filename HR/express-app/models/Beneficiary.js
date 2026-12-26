@@ -41,8 +41,8 @@ const Beneficiary = {
             values.push(is_archived);
 
             if (branch_id) {
-                conditions.push(`b_data.branch_id = $${paramIndex++}`);
-                values.push(branch_id);
+                conditions.push(`b_data.branch_id = ANY($${paramIndex++}::int[])`);
+                values.push([].concat(branch_id).map(Number));
             }
             if (term_id) {
                 conditions.push(`b_data.term_id = $${paramIndex++}`);

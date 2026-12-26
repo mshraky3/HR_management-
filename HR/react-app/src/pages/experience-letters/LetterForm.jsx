@@ -99,7 +99,7 @@ export default function LetterForm({ letter, isMain, branchNameOf, onClose, onSa
       const data = { ...rest, tasks: textToTasks(tasksText) };
       if (letter) await experienceLettersAPI.update(letter.id, data);
       else await experienceLettersAPI.create(employee.id, data);
-      showSuccess(isMain && !letter ? 'تم إصدار الخطاب واعتماده' : 'أُرسل الخطاب للمدير الرئيسي للاعتماد');
+      showSuccess(isMain && !letter ? 'تم إصدار الخطاب واعتماده' : 'أُرسل الخطاب للمقر الرئيسي للاعتماد');
       onSaved();
     } catch (error) {
       showError(error.response?.data?.message || 'تعذر حفظ الخطاب، تحقق من الاتصال وحاول مرة أخرى');

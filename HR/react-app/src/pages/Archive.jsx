@@ -19,7 +19,7 @@ import { downloadFile } from '../utils/downloadFile';
 import './Archive.css';
 
 const Archive = () => {
-  const { isMainManager } = useAuth();
+  const { isMainManager, access } = useAuth();
   const { showError, showSuccess, showWarning } = useNotification();
   const { confirm } = useConfirm();
   const navigate = useNavigate();
@@ -483,7 +483,7 @@ const Archive = () => {
 
       // Always proxy through backend download endpoint for authenticated blob access
       try {
-        const downloadResponse = await documentsAPI.download(doc.id);
+        const downloadResponse = await documentsAPI.view(doc.id);
         if (downloadResponse.data instanceof Blob) {
           const url = window.URL.createObjectURL(downloadResponse.data);
           setPreviewUrl(url);
@@ -520,7 +520,7 @@ const Archive = () => {
 
       // Always proxy through backend download endpoint for authenticated blob access
       try {
-        const downloadResponse = await branchDocumentsAPI.download(doc.id);
+        const downloadResponse = await branchDocumentsAPI.view(doc.id);
         if (downloadResponse.data instanceof Blob) {
           const url = window.URL.createObjectURL(downloadResponse.data);
           setPreviewUrl(url);
@@ -626,7 +626,7 @@ const Archive = () => {
     return (
       <Page>
         <PageHeader title="غير مصرح" />
-        <Alert tone="warning">هذه الصفحة متاحة فقط للمدير الرئيسي</Alert>
+        <Alert tone="warning">هذه الصفحة متاحة فقط للمقر الرئيسي</Alert>
       </Page>
     );
   }
@@ -705,7 +705,7 @@ const Archive = () => {
         subtitle="الموظفون والفروع والمستندات المؤرشفة"
         actions={activeTab === 'employees' ? (
           <>
-            {totalEmployees > 0 && <Button variant="primary" icon="download" disabled={loadingEmployees} onClick={handleExportExcel}>تصدير Excel</Button>}
+            {totalEmployees > 0 && access.canSave(['identity', 'contact', 'financial']) && <Button variant="primary" icon="download" disabled={loadingEmployees} onClick={handleExportExcel}>تصدير Excel</Button>}
             {archivedEmployees.length > 0 && <Button variant="secondary" icon="file-text" onClick={handleGenerateReport}>إنشاء تقرير</Button>}
           </>
         ) : null}

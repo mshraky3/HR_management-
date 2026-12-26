@@ -6,8 +6,11 @@
  *       (e.g. beneficiaries exist only for healthcare branches).
  */
 
+import { accessFor } from '../utils/access';
+
 export const ROLE_LABELS = {
-  main_manager: 'المدير الرئيسي',
+  main_manager: 'المقر الرئيسي',
+  hr_manager: 'مدير الموارد البشرية',
   branch_manager: 'مدير فرع',
   branch_operations_manager: 'مسؤول بيانات الفروع',
 };
@@ -78,10 +81,18 @@ const MAIN_MANAGER = [
     ],
   },
   {
+    id: 'tools',
+    title: 'الأدوات',
+    items: [
+      { to: '/tools', label: 'مقارنة الملفات', icon: 'transfer' },
+    ],
+  },
+  {
     id: 'accounts',
     title: 'الحسابات',
     items: [
-      { to: '/account-management', label: 'حسابات المسؤولين', icon: 'shield' },
+      { to: '/account-management', label: 'حسابات المقر الرئيسي', icon: 'shield' },
+      { to: '/hr-accounts', label: 'حسابات الموارد البشرية', icon: 'user' },
       { to: '/branch-ops-accounts', label: 'حسابات مسؤولي الفروع', icon: 'user-check' },
     ],
   },
@@ -143,6 +154,7 @@ const OPS_MANAGER = [
 
 const BY_ROLE = {
   main_manager: MAIN_MANAGER,
+  hr_manager: MAIN_MANAGER, // the same menu, cut down to what the account may open (utils/access.js)
   branch_manager: BRANCH_MANAGER,
   branch_operations_manager: OPS_MANAGER,
 };
@@ -150,8 +162,9 @@ const BY_ROLE = {
 /** Groups visible to this user (empty groups are dropped). */
 export function navForUser(user) {
   const groups = BY_ROLE[user?.role] || [];
+  const access = accessFor(user);
   return groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.when || i.when(user)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.when || i.when(user)) && access.canOpen(i.to)) }))
     .filter((g) => g.items.length > 0);
 }
 

@@ -5,6 +5,7 @@
  */
 
 import express from 'express';
+import { limitedBranchIds } from '../middleware/hrGate.js';
 import { authenticate } from '../middleware/auth.js';
 import { requireMainManager, requireManager, checkBranchAccess } from '../middleware/authorization.js';
 import Beneficiary from '../models/Beneficiary.js';
@@ -70,6 +71,8 @@ router.get('/', requireManager, async (req, res) => {
             filters.branch_id = req.user.branch_id;
         } else if (branch_id) {
             filters.branch_id = branch_id;
+        } else if (limitedBranchIds(req.user)) {
+            filters.branch_id = limitedBranchIds(req.user);
         }
 
         if (term_id) {
@@ -250,6 +253,7 @@ router.get('/export', requireMainManager, async (req, res) => {
             active_branches_only: is_archived !== 'true'
         };
         if (branch_id) filters.branch_id = branch_id;
+        else if (limitedBranchIds(req.user)) filters.branch_id = limitedBranchIds(req.user);
 
         const result = await Beneficiary.findAll(filters);
         const data = result.data;
@@ -367,6 +371,7 @@ router.get('/archive', requireMainManager, async (req, res) => {
         };
         if (term_id) filters.term_id = term_id;
         if (branch_id) filters.branch_id = branch_id;
+        else if (limitedBranchIds(req.user)) filters.branch_id = limitedBranchIds(req.user);
 
         const result = await Beneficiary.findAll(filters);
         res.json({ success: true, ...result });

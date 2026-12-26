@@ -168,8 +168,8 @@ export default function AccountManagement() {
   return (
     <Page>
       <PageHeader
-        title="حسابات المسؤولين"
-        subtitle="حسابات الإدارة الرئيسية التي تملك صلاحية كاملة على النظام"
+        title="حسابات المقر الرئيسي"
+        subtitle="حسابات المقر الرئيسي التي تملك صلاحية كاملة على النظام"
         actions={<Button variant="primary" icon="user-plus" onClick={openCreate}>إضافة حساب</Button>}
       />
       <Tabs
@@ -182,7 +182,7 @@ export default function AccountManagement() {
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="ابحث بالاسم أو اسم المستخدم…" />
         </Toolbar>
         <DataTable
-          caption="حسابات المسؤولين"
+          caption="حسابات المقر الرئيسي"
           columns={columns}
           rows={rows}
           loading={loading}

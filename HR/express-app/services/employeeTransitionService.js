@@ -447,7 +447,7 @@ export const applyEmployeeDecisions = async ({ branchId, decisions, actor }) => 
                     WHERE employee_id = ${employeeId} AND year_label = ${targetYear.year_label} AND decision = 'leaving'
                 `;
                 if (!leavingRow) {
-                    results.push({ employee_id: employeeId, ok: false, error: 'الموظف مؤرشف. تواصل مع المدير العام لاستعادته' });
+                    results.push({ employee_id: employeeId, ok: false, error: 'الموظف مؤرشف. تواصل مع المقر الرئيسي لاستعادته' });
                     continue;
                 }
             }

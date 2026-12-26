@@ -73,7 +73,7 @@ const archivedEmployeeResponse = (employee) => {
   const since = employee.status_changed_at ? ` منذ ${formatDate(employee.status_changed_at)}` : "";
   return {
     success: false,
-    message: `📦 الموظف "${name}" مؤرشف (${reason}${since}).\n\nرقم الهوية/الإقامة: ${employee.id_or_residency_number}\n\nلا يمكن إضافته من جديد. تواصل مع المدير العام لاستعادته من الأرشيف، وسيعود إلى قائمة موظفي الفرع.`,
+    message: `📦 الموظف "${name}" مؤرشف (${reason}${since}).\n\nرقم الهوية/الإقامة: ${employee.id_or_residency_number}\n\nلا يمكن إضافته من جديد. تواصل مع المقر الرئيسي لاستعادته من الأرشيف، وسيعود إلى قائمة موظفي الفرع.`,
     error: "EMPLOYEE_ARCHIVED",
     existingEmployee: {
       id: employee.id,
@@ -589,7 +589,7 @@ const QUAL_DOC_LEVELS = ["دبلوم", "بكالوريوس", "ماجستير", "
 
 router.get("/missing-required-data", requireManager, async (req, res) => {
   try {
-    const branchFilter = getScopedBranchFilter(req, { allowMultiple: false });
+    const branchFilter = getScopedBranchFilter(req, { allowMultiple: true });
     const rows = await sql`
       WITH qual_docs AS (
         SELECT employee_id, COUNT(*) FILTER (WHERE document_type = 'primary_qualification' AND is_active = true) AS qual_count
@@ -618,7 +618,7 @@ router.get("/missing-required-data", requireManager, async (req, res) => {
       LEFT JOIN qual_docs q ON q.employee_id = e.id
       WHERE e.is_active = true
         AND (e.status IS NULL OR e.status IN ('active','pending'))
-        ${branchFilter ? sql`AND e.branch_id = ${branchFilter}` : sql``}
+        ${branchFilter ? sql`AND e.branch_id = ANY(${branchFilter}::int[])` : sql``}
         AND (
           e.contract_start_date_gregorian IS NULL
           OR e.contract_end_date_gregorian IS NULL
@@ -996,7 +996,7 @@ router.get("/left", async (req, res) => {
     }
     const branchIds = req.user.role === "branch_manager"
       ? [Number(req.user.branch_id)]
-      : (req.query.branch_id ? [parseInt(req.query.branch_id, 10)] : null);
+      : getScopedBranchFilter(req, { allowMultiple: true });
 
     const rows = await sql`
       SELECT e.id, e.first_name, e.second_name, e.third_name, e.fourth_name, e.job_title, e.nationality,

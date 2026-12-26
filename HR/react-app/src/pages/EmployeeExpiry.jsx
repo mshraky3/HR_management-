@@ -41,7 +41,7 @@ function DaysBadge({ days }) {
 }
 
 export default function EmployeeExpiry() {
-  const { isMainManager } = useAuth();
+  const { isMainManager, access } = useAuth();
   const { showError, showSuccess } = useNotification();
   const isMain = isMainManager();
 
@@ -234,7 +234,7 @@ export default function EmployeeExpiry() {
       ) : (
         <span className="ex-actions">
           <IconButton icon="edit" label="تعديل التاريخ" onClick={() => startEdit(row)} />
-          {isMain && <Button size="sm" variant="soft" icon="flag" onClick={() => { setTaskRow(row); setTaskMessage(prefillTaskMessage(row)); }}>طلب تحديث</Button>}
+          {isMain && !access.limited && <Button size="sm" access="edit" variant="soft" icon="flag" onClick={() => { setTaskRow(row); setTaskMessage(prefillTaskMessage(row)); }}>طلب تحديث</Button>}
         </span>
       )),
     },
@@ -245,7 +245,7 @@ export default function EmployeeExpiry() {
       <PageHeader
         title="التواريخ المنتهية"
         subtitle="متابعة وتحديث تواريخ انتهاء الهوية والعقد والجواز ومستندات الموظفين"
-        actions={isMain ? <Button variant="primary" icon="download" loading={exporting} onClick={exportExcel}>تصدير Excel</Button> : null}
+        actions={isMain && access.canSave(['identity']) ? <Button variant="primary" icon="download" loading={exporting} onClick={exportExcel}>تصدير Excel</Button> : null}
       />
 
       <Tabs
@@ -274,7 +274,7 @@ export default function EmployeeExpiry() {
         </Card>
       )}
 
-      {isMain && summary?.byBranch?.length > 0 && (
+      {isMain && access.canEdit('expiry') && !access.limited && summary?.byBranch?.length > 0 && (
         <Card
           title="إرسال تنبيهات للفروع"
           subtitle="يصل التنبيه بالبريد لمن لديه بريد مسجّل"
@@ -282,7 +282,7 @@ export default function EmployeeExpiry() {
             <>
               <Button size="sm" variant="soft" onClick={() => setSelectedBranches(summary.byBranch.map((b) => b.branch_id))}>تحديد الكل</Button>
               <Button size="sm" variant="ghost" onClick={() => setSelectedBranches([])}>إلغاء التحديد</Button>
-              <Button size="sm" variant="primary" icon="mail" loading={notifying} disabled={selectedBranches.length === 0} onClick={notifyBranches}>إرسال تنبيه (<bdi>{selectedBranches.length}</bdi>)</Button>
+              <Button size="sm" access="edit" variant="primary" icon="mail" loading={notifying} disabled={selectedBranches.length === 0} onClick={notifyBranches}>إرسال تنبيه (<bdi>{selectedBranches.length}</bdi>)</Button>
             </>
           )}
         >

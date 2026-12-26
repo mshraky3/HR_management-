@@ -107,7 +107,8 @@ function PlateDisplay({ value = "" }) {
 }
 
 const BusTransportation = () => {
-  const { isMainManager, isBranchOperationsManager, user } = useAuth();
+  const { isMainManager, isBranchOperationsManager, user, access } = useAuth();
+  const canEdit = access.canEdit('buses');
   const { showError, showSuccess } = useNotification();
   const { confirm } = useConfirm();
   const pageTopRef = useRef(null);
@@ -1253,7 +1254,7 @@ const BusTransportation = () => {
                     >
                       عرض التفاصيل
                     </button>
-                    <button
+                    {canEdit && <button
                       className={`btn-edit ${(() => {
                         const studentCount = parseInt(bus.student_count, 10);
                         const missingStudents =
@@ -1310,13 +1311,13 @@ const BusTransportation = () => {
                           missingRegDoc || missingDriverDoc;
                         return missingDocs || missingStudents ? "إكمال" : "تعديل";
                       })()}
-                    </button>
-                    <button
+                    </button>}
+                    {canEdit && <button
                       className="btn-delete"
                       onClick={() => handleDeleteBus(bus.id)}
                     >
                       حذف
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </Fragment>
@@ -3875,6 +3876,8 @@ const StudentsFormTab = ({ students, onUpdate, onRemove }) => {
 
 // Bus Details Section Component (Consolidated Dashboard View)
 const BusDetailsSection = ({ bus, onClose, onEdit, onReload, showEditForm, branches, terms, isMainManager, userBranchId }) => {
+  const { access } = useAuth();
+  const canEdit = access.canEdit('buses');
   const { confirm } = useConfirm();
   const { showError, showSuccess } = useNotification();
   const [students, setStudents] = useState([]);
@@ -4173,13 +4176,13 @@ const BusDetailsSection = ({ bus, onClose, onEdit, onReload, showEditForm, branc
             <div className="detail-section-card students-card">
               <div className="section-card-header">
                 <h3>الطلاب ({students.length})</h3>
-                <button className="add-student-btn" onClick={() => setShowStudentForm(true)}>
+                {canEdit && <button className="add-student-btn" onClick={() => setShowStudentForm(true)}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                   </svg>
                   إضافة طالب
-                </button>
+                </button>}
               </div>
               <div className="section-card-body students-list-body">
                 {loadingStudents ? (
@@ -4195,7 +4198,7 @@ const BusDetailsSection = ({ bus, onClose, onEdit, onReload, showEditForm, branc
                           <div className="student-compact-name">{student.student_full_name}</div>
                           <div className="student-compact-phone">{student.contact_mobile_number}</div>
                         </div>
-                        <div className="student-compact-actions">
+                        {canEdit && <div className="student-compact-actions">
                           <button
                             className="icon-btn edit"
                             onClick={() => {
@@ -4219,7 +4222,7 @@ const BusDetailsSection = ({ bus, onClose, onEdit, onReload, showEditForm, branc
                               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                             </svg>
                           </button>
-                        </div>
+                        </div>}
                       </div>
                     ))}
                   </div>
@@ -4280,9 +4283,9 @@ const BusDetailsSection = ({ bus, onClose, onEdit, onReload, showEditForm, branc
       </div>
 
       <div className="details-actions-bar">
-        <button onClick={onEdit} className="btn-primary">
+        {canEdit && <button onClick={onEdit} className="btn-primary">
           تعديل كامل
-        </button>
+        </button>}
         <button onClick={onClose} className="btn-secondary">إغلاق</button>
       </div>
 

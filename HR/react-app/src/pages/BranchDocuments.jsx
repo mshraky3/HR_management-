@@ -363,7 +363,7 @@ export default function BranchDocuments() {
     if (!localStorage.getItem('token')) { showWarning('يرجى تسجيل الدخول مرة أخرى'); return; }
     try {
       setPreviewLoading(doc.id);
-      const response = await branchDocumentsAPI.download(doc.id);
+      const response = await branchDocumentsAPI.view(doc.id);
       if (!(response.data instanceof Blob)) throw new Error('Invalid response format');
       const url = URL.createObjectURL(response.data);
       if (doc.mime_type?.startsWith('image/')) {

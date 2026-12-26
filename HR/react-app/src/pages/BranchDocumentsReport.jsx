@@ -116,7 +116,7 @@ export default function BranchDocumentsReport() {
   ];
 
   if (!isMainManager()) {
-    return <Page><PageHeader title="غير مصرح" /><Card><EmptyState icon="shield" title="هذه الصفحة متاحة فقط للمدير الرئيسي" /></Card></Page>;
+    return <Page><PageHeader title="غير مصرح" /><Card><EmptyState icon="shield" title="هذه الصفحة متاحة فقط للمقر الرئيسي" /></Card></Page>;
   }
 
   return (

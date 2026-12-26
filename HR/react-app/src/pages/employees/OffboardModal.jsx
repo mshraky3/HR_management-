@@ -88,7 +88,7 @@ export default function OffboardModal({ open, employees, onClose, onDone }) {
     >
       <form id="offboard-form" onSubmit={submit} className="ui-form-stack">
         <Alert tone="info">
-          سينتقل {many ? 'الموظفون' : 'الموظف'} إلى الأرشيف ويبقى السجل محفوظاً. يمكن للمدير الرئيسي استعادة الموظف لاحقاً.
+          سينتقل {many ? 'الموظفون' : 'الموظف'} إلى الأرشيف ويبقى السجل محفوظاً. يمكن للمقر الرئيسي استعادة الموظف لاحقاً.
         </Alert>
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="ui-form-grid">

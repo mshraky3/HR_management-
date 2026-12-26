@@ -167,6 +167,11 @@ const getCacheTTL = (url) => {
     return CACHE_TTL.NONE;
   }
 
+  // Tools (corrections from a file) and HR accounts - re-read right after every change
+  if (url.includes('/api/tools') || url.includes('/api/users/hr-managers')) {
+    return CACHE_TTL.NONE;
+  }
+
   // Employee data - short cache (changes frequently, but allow minimal caching)
   if (url.includes('/api/employees')) {
     return CACHE_TTL.SHORT; // 5 seconds
@@ -587,6 +592,16 @@ export const usersAPI = {
   getBranchOpsList: (params = {}) =>
     api.get('/api/users/branch-ops/list', { params }),
 
+  // HR manager accounts: { accounts, sections, sensitive }
+  getHrManagers: (params = {}) =>
+    api.get('/api/users/hr-managers', { params }),
+
+  createHrManager: (data) =>
+    api.post('/api/users/hr-managers', data),
+
+  updateHrManager: (id, data) =>
+    api.put(`/api/users/hr-managers/${id}`, data),
+
   reactivate: (id) =>
     api.put(`/api/users/${id}/reactivate`),
 
@@ -602,6 +617,21 @@ export const usersAPI = {
 
   setAssignedBranches: (id, branch_ids) =>
     api.put(`/api/users/${id}/assigned-branches`, { branch_ids }),
+};
+
+// Tools: comparing files with system data and applying confirmed corrections
+export const toolsAPI = {
+  systemRows: (params) =>
+    api.get('/api/tools/system-rows', { params }),
+
+  applyUpdates: (data) =>
+    api.post('/api/tools/updates', data),
+
+  getUpdates: () =>
+    api.get('/api/tools/updates'),
+
+  undoUpdates: (id) =>
+    api.post(`/api/tools/updates/${id}/undo`),
 };
 
 // Branches API
@@ -866,6 +896,10 @@ export const documentsAPI = {
   download: (id) =>
     api.get(`/api/documents/${id}/download`, { responseType: 'blob' }),
 
+  /** The same file, only to show it on screen (allowed without the download right). */
+  view: (id) =>
+    api.get(`/api/documents/${id}/download?view=1`, { responseType: 'blob' }),
+
   preview: (id) =>
     api.get(`/api/documents/${id}/preview`),
 
@@ -918,6 +952,10 @@ export const branchDocumentsAPI = {
 
   download: (id) =>
     api.get(`/api/branch-documents/${id}/download`, { responseType: 'blob' }),
+
+  /** The same file, only to show it on screen (allowed without the download right). */
+  view: (id) =>
+    api.get(`/api/branch-documents/${id}/download?view=1`, { responseType: 'blob' }),
 
   preview: (id) =>
     api.get(`/api/branch-documents/${id}/preview`),
@@ -972,6 +1010,10 @@ const createBranchRecordAPI = (base) => ({
 
   download: (id) =>
     api.get(`${base}/${id}/download`, { responseType: 'blob' }),
+
+  /** The same file, only to show it on screen (allowed without the download right). */
+  view: (id) =>
+    api.get(`${base}/${id}/download?view=1`, { responseType: 'blob' }),
 
   delete: (id) =>
     api.delete(`${base}/${id}`),

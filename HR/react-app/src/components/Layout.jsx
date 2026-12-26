@@ -132,7 +132,7 @@ const Layout = ({ children }) => {
       <nav className="navbar main-navbar">
         <div className="nav-brand">
           <h2>نظام إدارة الموارد البشرية</h2>
-          <span className="manager-badge">مدير رئيسي</span>
+          <span className="manager-badge">المقر الرئيسي</span>
         </div>
         <button
           className="mobile-menu-toggle"

@@ -10,11 +10,13 @@ import sql from '../config/database.js';
 import { log } from '../utils/logger.js';
 import { BRANCH_RECORD_TABLES, ensureBranchRecordTables } from './branchRecordsSchema.js';
 import { EXPERIENCE_LETTER_TABLES, ensureExperienceLetterTables } from './experienceLettersSchema.js';
+import { HR_ACCOUNT_TABLES, ensureHrAccountSchema } from './hrAccountsSchema.js';
 import { REFERRAL_TABLES, ensureReferralTables } from './referralsSchema.js';
 
 export const CRITICAL_COLUMNS = [
   { table: 'employees', column: 'work_start_date_hijri', ddl: 'VARCHAR(50)' },
   { table: 'employees', column: 'work_start_date_gregorian', ddl: 'DATE' },
+  { table: 'users', column: 'permissions', ddl: 'JSONB' },
 ];
 
 const state = { checkedAt: null, missing: [], applied: [], errorCode: null, errorMessage: null };
@@ -60,6 +62,15 @@ export async function ensureCriticalSchema(db = sql) {
     if (referralRows.length < REFERRAL_TABLES.length) {
       await ensureReferralTables(db);
       applied.push('tables:referrals');
+    }
+
+    // HR manager accounts (migration 033)
+    const hrRows = await db`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = current_schema() AND table_name = ANY(${HR_ACCOUNT_TABLES})`;
+    if (hrRows.length < HR_ACCOUNT_TABLES.length) {
+      await ensureHrAccountSchema(db);
+      applied.push('tables:hr_accounts');
     }
 
     for (const { table, column, ddl } of missing) {

@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
+import { useButtonRules } from './accessContext';
 
 /**
  * Button: one component for every action.
@@ -9,6 +10,8 @@ import Icon from './Icon';
  *          warning | soft (tinted, for row actions) | outline | ghost | link
  * size:    sm | md | lg
  * loading: shows a spinner and disables the button (no double submits)
+ * access:  'edit' | 'export' | 'none': what the button does, for HR manager accounts with fewer rights. Usually
+ *          guessed from the icon and variant (see accessContext.js); set it when the guess would be wrong.
  * to:      renders a router <Link> styled as a button; href renders an <a>
  */
 const VARIANT_CLASS = {
@@ -24,9 +27,12 @@ const VARIANT_CLASS = {
 };
 
 const Button = forwardRef(function Button(
-  { variant = 'secondary', size = 'md', loading = false, disabled, icon, iconEnd, block, to, href, className = '', children, type, ...rest },
+  { variant = 'secondary', size = 'md', loading = false, disabled, icon, iconEnd, block, to, href, access, className = '', children, type, ...rest },
   ref,
 ) {
+  const hides = useButtonRules();
+  if (hides?.({ access, icon, variant, to })) return null;
+
   const classes = [
     'btn',
     VARIANT_CLASS[variant] || VARIANT_CLASS.secondary,
@@ -59,10 +65,12 @@ const Button = forwardRef(function Button(
 
 export default Button;
 
+const GUESS = { edit: 'edit', trash: 'edit', plus: 'edit', upload: 'edit', restore: 'edit', download: 'export' };
+
 /** Square icon-only button; `label` is required because there is no visible text. */
 export const IconButton = forwardRef(function IconButton({ icon, label, variant = 'ghost', size = 'md', className = '', ...rest }, ref) {
   return (
-    <Button ref={ref} variant={variant} size={size} className={`btn-icon ${className}`.trim()} aria-label={label} title={label} {...rest}>
+    <Button ref={ref} variant={variant} size={size} access={rest.access || GUESS[icon]} className={`btn-icon ${className}`.trim()} aria-label={label} title={label} {...rest}>
       <Icon name={icon} size={size === 'sm' ? 16 : 18} />
     </Button>
   );

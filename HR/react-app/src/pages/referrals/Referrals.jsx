@@ -7,6 +7,7 @@ import { Page, PageHeader, Button, Tabs } from '../../ui';
 import { referralsAPI } from '../../utils/api';
 import { downloadFile } from '../../utils/downloadFile';
 import { useNotification } from '../../contexts/NotificationContext';
+import { useAuth } from '../../contexts/AuthContext';
 import RequestsTab from './RequestsTab';
 import RankingTab from './RankingTab';
 import CardsTab from './CardsTab';
@@ -23,6 +24,7 @@ const TABS = [
 ];
 
 export default function Referrals() {
+  const { access } = useAuth();
   const { showError } = useNotification();
   const [tab, setTab] = useState('requests');
   const [leads, setLeads] = useState(null);
@@ -61,11 +63,11 @@ export default function Referrals() {
         actions={(
           <>
             <Button variant="secondary" icon="refresh" onClick={load}>تحديث</Button>
-            <Button variant="primary" icon="download" onClick={exportSheet} loading={exporting}>تصدير Excel</Button>
+            {access.canSave(['contact', 'identity', 'medical'], { all: true }) && <Button variant="primary" icon="download" onClick={exportSheet} loading={exporting}>تصدير Excel</Button>}
           </>
         )}
       />
-      <Tabs items={TABS} value={tab} onChange={setTab} />
+      <Tabs items={access.limited ? TABS.filter((t) => t.id !== 'ranking') : TABS} value={tab} onChange={setTab} />
       <div role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'requests' && <RequestsTab leads={leads} failed={failed} reload={load} />}
         {tab === 'ranking' && <RankingTab />}

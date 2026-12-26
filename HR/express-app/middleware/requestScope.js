@@ -92,7 +92,9 @@ const loadAssignedBranches = async (user) => {
 
 export const attachRequestScope = async (req) => {
     const user = req.user || null;
-    const role = user?.role || 'anonymous';
+    // An HR manager limited to some branches passes the head-office checks but keeps a limited scope.
+    const hrBranchIds = user?.account_role === 'hr_manager' ? user.hr?.branchIds ?? null : null;
+    const role = hrBranchIds ? 'hr_manager' : user?.role || 'anonymous';
     const requestedBranchIds = resolveRequestedBranchIds(req);
     const requestedTermId = resolveRequestedTermId(req);
 
@@ -101,7 +103,14 @@ export const attachRequestScope = async (req) => {
     let denied = false;
     let deniedReason = null;
 
-    if (role === 'main_manager') {
+    if (role === 'hr_manager') {
+        allowedBranchIds = hrBranchIds || [];
+        effectiveBranchIds = requestedBranchIds.length === 0
+            ? [...allowedBranchIds]
+            : requestedBranchIds.filter((id) => allowedBranchIds.includes(id));
+        denied = requestedBranchIds.length > 0 && effectiveBranchIds.length === 0;
+        deniedReason = denied ? 'hr_manager_scope_denied' : null;
+    } else if (role === 'main_manager') {
         allowedBranchIds = [];
         effectiveBranchIds = [...requestedBranchIds];
     } else if (role === 'branch_manager') {

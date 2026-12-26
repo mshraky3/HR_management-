@@ -7,7 +7,7 @@
 const SECRET_FIELDS = ['password', 'failed_attempts', 'locked_until', 'token_version', 'must_change_password'];
 
 export function canSeeAccountSecrets(user) {
-  return user?.role === 'main_manager';
+  return user?.role === 'main_manager' && user.account_role !== 'hr_manager';
 }
 
 export function omitAccountSecrets(row) {

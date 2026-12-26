@@ -15,19 +15,22 @@
     "clean:win": "if exist node_modules\\.vite rmdir /s /q node_modules\\.vite && if exist dist rmdir /s /q dist",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/utils/chunkReload.test.js",
+    "test": "node --test src/utils/chunkReload.test.js src/pages/tools/engine/engine.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource/cairo": "^5.3.0",
     "@vercel/analytics": "^1.6.1",
     "axios": "^1.7.9",
+    "exceljs": "^4.4.0",
+    "pdfjs-dist": "^5.7.284",
     "qrcode": "^1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-is": "^19.2.3",
     "react-router-dom": "7.12.0",
-    "recharts": "^3.6.0"
+    "recharts": "^3.6.0",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
