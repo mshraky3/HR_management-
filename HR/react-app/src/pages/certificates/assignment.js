@@ -14,12 +14,17 @@ export const emptyAssignment = () => ({
   academic_year: academicYearOf(), decision_number: '', decision_date: today(),
 });
 
-/** What the employee record gives the decision. */
+/**
+ * What a newly picked employee starts with: their own values, and no branch, city or number left over from the
+ * one before, so a wrong city cannot reach an official letter. The year and the date stay.
+ */
 export const assignmentFromEmployee = (employee) => {
   const gender = String(employee.gender || '').trim().toLowerCase();
   return {
     gender: gender === 'f' || /female|أنث|انث/.test(gender) ? 'female' : 'male',
     profession: employee.occupation || employee.job_title || '',
+    target_branch: '',
+    city: '',
     decision_number: '',
   };
 };

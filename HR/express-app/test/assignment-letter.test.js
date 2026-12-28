@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
+import PDFKit from 'pdfkit';
 import { api, sql, lastOtpCode, closeAll, baseUrl } from './helpers.js';
 import { ensureCriticalSchema } from '../database/criticalSchema.js';
 import { up as migrate033 } from '../database/migrations/033-hr-accounts.js';
@@ -145,11 +146,108 @@ test('the wording carries the city and follows the gender', () => {
   assert.ok(join(female.basis).includes('من الموظفة') && join(female.basis).includes('تكليفها'));
 });
 
-test('very long values still fit on one page', async () => {
-  const long = parseAssignment({
-    ...FORM, full_name: 'عبدالرحمن '.repeat(9), profession: 'أخصائي علاج وظيفي (أول) '.repeat(3),
-    city: 'المدينة المنورة - المحافظة الشمالية', nationality: 'John Smith English',
+/**
+ * Builds the letter and records what pdfkit is really asked to draw: every text with its box, and the table's
+ * cells (row 0 = headers, row 1 = values; column 0 is the rightmost, the name).
+ */
+async function drawnLetter(form, number = '77') {
+  const parsed = parseAssignment({ ...FORM, ...form });
+  assert.ok(!parsed.error, parsed.error);
+  const { text, rect } = PDFKit.prototype;
+  const docs = new Map();
+  const of = (doc) => docs.get(doc) || docs.set(doc, { texts: [], rects: [] }).get(doc);
+  PDFKit.prototype.text = function record(string, x, y, ...rest) {
+    const size = this._fontSize;
+    of(this).texts.push({ string, x, right: x + this.widthOfString(string), top: y + size * 0.22, size });
+    return text.call(this, string, x, y, ...rest);
+  };
+  PDFKit.prototype.rect = function record(x, y, width, height) {
+    if (x > 0) of(this).rects.push({ x, y, width, height }); // x = 0 is the white patch over the letterhead
+    return rect.call(this, x, y, width, height);
+  };
+  let pdf;
+  try {
+    pdf = await buildAssignmentLetterPdf(parsed.data, { number, date: '2026-12-15', assets: ASSETS });
+  } finally {
+    Object.assign(PDFKit.prototype, { text, rect });
+  }
+  const { texts, rects } = [...docs.values()].pop(); // the font size that was kept
+  const rowTops = [...new Set(rects.map((r) => r.y))];
+  const cells = rowTops.map((top) => rects.filter((r) => r.y === top).sort((a, b) => b.x - a.x));
+  return { pdf, texts, rects, cells };
+}
+
+const inside = (t, cell) => t.top >= cell.y - 0.1 && t.top < cell.y + cell.height;
+/** What a cell shows, line by line, each line read from the left (right for English). */
+const shown = (letter, cell) => letter.texts
+  .filter((t) => inside(t, cell) && t.x >= cell.x && t.right <= cell.x + cell.width)
+  .sort((a, b) => a.top - b.top || a.x - b.x)
+  .map((t) => t.string);
+
+async function assertNothingOverflows(letter) {
+  assert.equal((await PDFDocument.load(letter.pdf)).getPageCount(), 1);
+  assert.equal(letter.rects.length, 8, 'two rows of four cells');
+  const tableTop = letter.rects[0].y;
+  const tableBottom = Math.max(...letter.rects.map((r) => r.y + r.height));
+  for (const r of letter.rects) assert.ok(r.x >= 29.9 && r.x + r.width <= 567.1, `cell off the text column: ${JSON.stringify(r)}`);
+  for (const t of letter.texts) {
+    assert.ok(t.x >= 29.9 && t.right <= 567.1, `"${t.string}" runs out of the text column (${t.x} - ${t.right})`);
+    if (t.top < tableTop || t.top >= tableBottom) continue;
+    const cell = letter.rects.find((r) => inside(t, r) && t.x >= r.x && t.right <= r.x + r.width);
+    assert.ok(cell, `"${t.string}" crosses a table line (${t.x} - ${t.right})`);
+    assert.ok(t.top + t.size * 1.2 <= cell.y + cell.height, `"${t.string}" hangs under its cell`);
+  }
+  for (const [i, a] of letter.texts.entries()) {
+    for (const b of letter.texts.slice(i + 1)) {
+      if (Math.abs(a.top - b.top) < 2) assert.ok(a.right <= b.x + 0.5 || b.right <= a.x + 0.5, `"${a.string}" is printed over "${b.string}"`);
+    }
+  }
+}
+
+test('the sample\'s values keep the sample\'s column widths', async () => {
+  const letter = await drawnLetter({});
+  await assertNothingOverflows(letter);
+  assert.deepEqual(letter.cells[1].map((c) => Math.round(c.width)), [152, 92, 92, 52]);
+});
+
+test('English values stay in their own cells and read left to right', async () => {
+  const letter = await drawnLetter({
+    full_name: 'John Michael Alexander Smith', profession: 'Occupational Therapy Specialist', nationality: 'Bangladeshi', city: 'Dammam Industrial City',
   });
-  const pdf = await buildAssignmentLetterPdf(long.data, { number: '123456', date: '2026-12-15', assets: ASSETS });
-  assert.equal((await PDFDocument.load(pdf)).getPageCount(), 1);
+  await assertNothingOverflows(letter);
+  const [name, , profession, nationality] = letter.cells[1];
+  assert.equal(shown(letter, name).join(' '), 'John Michael Alexander Smith');
+  assert.equal(shown(letter, profession).join(' '), 'Occupational Therapy Specialist');
+  assert.deepEqual(shown(letter, nationality), ['Bangladeshi']);
+  const cityWords = letter.texts.filter((t) => ['Dammam', 'Industrial', 'City'].includes(t.string) && t.top < 160);
+  assert.deepEqual(cityWords.sort((a, b) => a.x - b.x).map((t) => t.string), ['Dammam', 'Industrial', 'City'], 'city in the title');
+});
+
+test('mixed Arabic and English stays in its cell, English still left to right', async () => {
+  const letter = await drawnLetter({
+    full_name: 'سارة Jane محمد Al Harbi', profession: 'أخصائي Speech and Language Therapy (أول)', nationality: 'سعودي / British', city: 'الجبيل Industrial City',
+  });
+  await assertNothingOverflows(letter);
+  const [, , profession] = letter.cells[1];
+  const english = shown(letter, profession).filter((w) => /^[A-Za-z]/.test(w));
+  assert.equal(english.join(' '), 'Speech and Language Therapy');
+});
+
+test('long values, also typed without spaces, wrap inside their cells and nothing is lost', async () => {
+  const values = {
+    full_name: 'Abdulrahman'.repeat(9), id_number: 'AB1234567890123456789012345678', profession: 'Physiotherapist'.repeat(4),
+    nationality: 'Liechtensteiner'.repeat(2), city: 'Kingabdullaheconomiccity',
+  };
+  const letter = await drawnLetter(values, '123456789012');
+  await assertNothingOverflows(letter);
+  ['full_name', 'id_number', 'profession', 'nationality'].forEach((key, i) => {
+    assert.equal(shown(letter, letter.cells[1][i]).join(''), values[key], key);
+  });
+});
+
+test('very long Arabic values still fit on one page', async () => {
+  const letter = await drawnLetter({
+    full_name: 'عبدالرحمن '.repeat(9), profession: 'أخصائي علاج وظيفي (أول) '.repeat(3), city: 'المدينة المنورة - المحافظة الشمالية',
+  }, '123456');
+  await assertNothingOverflows(letter);
 });

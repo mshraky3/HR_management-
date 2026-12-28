@@ -71,6 +71,8 @@ const ARABIC_DIGIT_RUN = /^[٠-٩۰-۹]/;
 /** Splits a word into Latin / number runs and the rest (Arabic letters and punctuation). */
 const PIECES = /[A-Za-z0-9]+(?:[-/.@_:'][A-Za-z0-9]+)*|[٠-٩۰-۹]+(?:[-/.][٠-٩۰-۹]+)*|[^A-Za-z0-9٠-٩۰-۹]+/g;
 const MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[' };
+const HAS_ARABIC = /[؀-ۿ]/;
+const HAS_LATIN = /[A-Za-zÀ-ɏ]/;
 
 /** One run as fontkit must receive it to print it correctly. */
 function printable(piece) {
@@ -80,9 +82,10 @@ function printable(piece) {
   return piece.replace(/[()[\]]/g, (c) => MIRROR[c]);
 }
 
-const isLatin = (word) => /^[^؀-ۿ]*[A-Za-z][^؀-ۿ]*$/.test(word);
-
-/** Segments ({ text, bold }) -> words; a word is a list of pieces with no space between them. */
+/**
+ * Segments ({ text, bold }) -> words; a word is a list of pieces with no space between them.
+ * A piece is drawn as typed when `ltr` (an English word), otherwise through printable().
+ */
 function toWords(segments) {
   const words = [];
   let glue = false;
@@ -90,27 +93,82 @@ function toWords(segments) {
     const parts = String(text).split(/\s+/);
     parts.forEach((part, i) => {
       if (!part) { glue = false; return; }
-      const pieces = part.match(PIECES).map((p) => ({ text: printable(p), bold }));
-      const last = words[words.length - 1];
-      if (glue && i === 0) last.pieces.push(...pieces);
-      // neighbouring English words read left to right, so they travel together
-      else if (last && isLatin(part) && isLatin(last.raw)) last.pieces[last.pieces.length - 1].text += ` ${part}`;
-      else words.push({ pieces, raw: part });
+      const arabic = HAS_ARABIC.test(part);
+      const latin = !arabic && HAS_LATIN.test(part);
+      const pieces = latin ? [{ text: part, bold, ltr: true }] : part.match(PIECES).map((p) => ({ text: p, bold }));
+      if (glue && i === 0) words[words.length - 1].pieces.push(...pieces);
+      else words.push({ pieces, latin, neutral: !arabic && !latin });
       glue = i === parts.length - 1;
     });
   }
+  markEnglishRuns(words);
   return words;
 }
 
+/** Numbers each stretch of English (with the numbers and dashes inside it), which reads left to right. */
+function markEnglishRuns(words) {
+  let run = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (!words[i].latin) continue;
+    let last = i;
+    for (let j = i + 1; j < words.length && (words[j].latin || words[j].neutral); j++) {
+      if (words[j].latin) last = j;
+    }
+    run += 1;
+    for (let k = i; k <= last; k++) words[k].run = run;
+    i = last;
+  }
+}
+
+/** The order to place a line's words in from the right edge: English stretches are turned around. */
+function placingOrder(words) {
+  const out = [];
+  for (let i = 0; i < words.length;) {
+    let j = i + 1;
+    while (words[i].run && j < words.length && words[j].run === words[i].run) j++;
+    out.push(...words.slice(i, j).reverse());
+    i = j;
+  }
+  return out;
+}
+
+const drawn = (piece) => (piece.ltr ? piece.text : printable(piece.text));
+
 function createWriter(doc) {
   const font = (bold, size) => doc.font(bold ? 'bold' : 'regular').fontSize(size);
-  const widthOf = (word, size) => word.pieces.reduce((sum, p) => sum + font(p.bold, size).widthOfString(p.text), 0);
+  const pieceWidth = (piece, size) => font(piece.bold, size).widthOfString(drawn(piece));
+  const widthOf = (word, size) => word.pieces.reduce((sum, p) => sum + pieceWidth(p, size), 0);
+
+  /** A word wider than the line (a long value typed without spaces) is cut into parts that fit. */
+  const cut = (word, size, maxWidth) => {
+    if (widthOf(word, size) <= maxWidth) return [word];
+    const parts = [{ ...word, pieces: [] }];
+    let used = 0;
+    for (const piece of word.pieces) {
+      let text = '';
+      const keep = () => { if (text) parts[parts.length - 1].pieces.push({ ...piece, text }); text = ''; };
+      for (const char of piece.text) {
+        if (used + pieceWidth({ ...piece, text: text + char }, size) > maxWidth && (used || text)) {
+          keep();
+          parts.push({ ...word, pieces: [] });
+          used = 0;
+        }
+        text += char;
+      }
+      used += pieceWidth({ ...piece, text }, size);
+      keep();
+    }
+    return parts;
+  };
+
+  /** Width of the widest word, the least room the text needs without cutting a word. */
+  const longestWord = (text, size) => Math.max(0, ...toWords([{ text }]).map((w) => widthOf(w, size)));
 
   const wrap = (segments, size, maxWidth) => {
     const space = font(false, size).widthOfString(' ');
     const lines = [];
     let line = { words: [], width: 0 };
-    for (const word of toWords(segments)) {
+    for (const word of toWords(segments).flatMap((w) => cut(w, size, maxWidth))) {
       const width = widthOf(word, size);
       const next = line.words.length ? line.width + space + width : width;
       if (line.words.length && next > maxWidth) {
@@ -131,12 +189,12 @@ function createWriter(doc) {
     let top = y;
     for (const line of wrap(segments, size, right - left)) {
       let x = align === 'center' ? (left + right + line.width) / 2 : right;
-      for (const word of line.words) {
+      for (const word of placingOrder(line.words)) {
+        // the pieces of one word go right to left, like the words themselves
         for (const piece of word.pieces) {
-          const width = font(piece.bold, size).widthOfString(piece.text);
-          x -= width;
+          x -= pieceWidth(piece, size);
           // Amiri's line box is tall; it is lifted so the letters sit in the middle of the line
-          doc.text(piece.text, x, top - size * 0.22, { lineBreak: false });
+          doc.text(drawn(piece), x, top - size * 0.22, { lineBreak: false });
         }
         x -= space;
       }
@@ -145,25 +203,46 @@ function createWriter(doc) {
     return top;
   };
 
-  return { write, wrap };
+  return { write, wrap, longestWord };
 }
 
 // --- the page --------------------------------------------------------------------------------------------
 
+const CELL_PADDING = 4;
+const SMALLEST_CELL_FONT = 8;
+
+/** The sample's column widths; a column with a longer word takes from the spare room beside the table. */
+function columnWidths(writer, columns, size) {
+  const extra = columns.map((c) => Math.max(0,
+    Math.max(writer.longestWord(c.header, size), writer.longestWord(c.value, size)) + CELL_PADDING * 2 - c.width));
+  const wanted = extra.reduce((sum, e) => sum + e, 0);
+  const spare = PAGE.width - LEFT * 2 - columns.reduce((sum, c) => sum + c.width, 0); // the table is centred on the page
+  const share = wanted > spare ? spare / wanted : 1;
+  return columns.map((c, i) => c.width + extra[i] * share);
+}
+
+/** Every value stays inside its own cell: the column widens, then the font shrinks, and words wrap. */
 function drawTable(doc, writer, columns, y, size) {
-  const total = columns.reduce((sum, c) => sum + c.width, 0);
+  const widths = columnWidths(writer, columns, size);
+  const total = widths.reduce((sum, w) => sum + w, 0);
   const left = (PAGE.width - total) / 2;
-  const lineHeight = size * 1.25;
   const rows = [columns.map((c) => c.header), columns.map((c) => c.value)];
   let top = y;
   for (const row of rows) {
-    const lines = Math.max(...row.map((text, i) => writer.wrap([{ text }], size, columns[i].width - 8).length));
-    const height = lines * lineHeight + 4;
+    const cells = row.map((text, i) => {
+      const inner = widths[i] - CELL_PADDING * 2;
+      let cellSize = size;
+      while (cellSize > SMALLEST_CELL_FONT && writer.longestWord(text, cellSize) > inner) cellSize -= 0.5;
+      return { text, size: cellSize, height: writer.wrap([{ text }], cellSize, inner).length * cellSize * 1.25 };
+    });
+    const height = Math.max(...cells.map((c) => c.height)) + 4;
     let right = left + total;
-    row.forEach((text, i) => {
-      const x = right - columns[i].width;
-      doc.lineWidth(0.6).rect(x, top, columns[i].width, height).stroke('#000000');
-      writer.write([{ text }], { y: top + 2, size, left: x + 4, right: right - 4, align: 'center' });
+    cells.forEach((cell, i) => {
+      const x = right - widths[i];
+      doc.lineWidth(0.6).rect(x, top, widths[i], height).stroke('#000000');
+      writer.write([{ text: cell.text }], {
+        y: top + 2, size: cell.size, left: x + CELL_PADDING, right: right - CELL_PADDING, align: 'center', lineHeight: cell.size * 1.25,
+      });
       right = x;
     });
     top += height;
@@ -198,8 +277,8 @@ function draw(data, { number, date, assets }, size) {
   const [year, month, day] = date.split('-');
   writer.write([{ text: `التاريخ : ${arabicDigits(`${year}-${month}-${day}`)} م` }], { y: 108, size, right: 172 });
 
-  writer.write([{ text: text.title, bold: true }], { y: 133, size: size + 0.5, align: 'center' });
-  let y = writer.write([{ text: text.greeting }], { y: 176, size, align: 'center' });
+  const titleBottom = writer.write([{ text: text.title, bold: true }], { y: 133, size: size + 0.5, align: 'center' });
+  let y = writer.write([{ text: text.greeting }], { y: Math.max(176, titleBottom + 10), size, align: 'center' });
   y = writer.write(text.intro, { y: Math.max(y, 190) + 12, size });
   y = drawTable(doc, writer, text.table, y + 13, size - 0.5);
 
