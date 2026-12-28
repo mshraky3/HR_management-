@@ -1,7 +1,7 @@
 /**
  * Certificates (head office): find an employee with one search box, review and edit the certificate data,
- * generate the PDF (experience certificate, salary letter, specialties letter), preview it, download it or send it
- * to the branch as a notification.
+ * generate the PDF (experience certificate, salary letter, specialties letter, assignment decision), preview it,
+ * download it or send it to the branch as a notification.
  */
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
@@ -13,12 +13,15 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { useBranches } from '../hooks/useBranches';
 import UnifiedDatePicker from '../components/UnifiedDatePicker.jsx';
+import AssignmentFields from './certificates/AssignmentFields';
+import { emptyAssignment, assignmentFromEmployee, missingAssignmentFields } from './certificates/assignment';
 import './ExperienceCertificate.css';
 
 const CERTIFICATE_TYPES = [
   { value: 'experience', label: 'شهادة الخبرة', placeholder: 'شهادة خبرة' },
   { value: 'salary', label: 'تعريف الراتب', placeholder: 'خطاب تعريف راتب' },
   { value: 'specialties', label: 'تعريف هيئة التخصصات', placeholder: 'تعريف هيئة التخصصات' },
+  { value: 'assignment', label: 'قرار تكليف' },
 ];
 
 const SALARY_PARTS = [
@@ -59,6 +62,7 @@ export default function ExperienceCertificate() {
   const [selected, setSelected] = useState(null);
   const [certificateType, setCertificateType] = useState('experience');
   const [certificateData, setCertificateData] = useState(EMPTY_CERTIFICATE);
+  const [assignment, setAssignment] = useState(emptyAssignment);
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
   const [pdfBlob, setPdfBlob] = useState(null);
@@ -68,7 +72,10 @@ export default function ExperienceCertificate() {
   const term = search.trim();
   const hasQuery = term.length >= 2 || Boolean(branchId);
   const typeInfo = CERTIFICATE_TYPES.find((t) => t.value === certificateType);
-  const typeName = certificateType === 'salary' ? 'تعريف الراتب' : 'شهادة الخبرة';
+  const isAssignment = certificateType === 'assignment';
+  const typeName = isAssignment ? 'قرار التكليف' : certificateType === 'salary' ? 'تعريف الراتب' : 'شهادة الخبرة';
+  const docWord = isAssignment ? 'القرار' : 'الشهادة';
+  const changeAssignment = (patch) => setAssignment((prev) => ({ ...prev, ...patch }));
 
   useEffect(() => {
     if (!isMainManager()) window.location.href = '/dashboard';
@@ -120,6 +127,7 @@ export default function ExperienceCertificate() {
       ...EMPTY_CERTIFICATE, ...data, salary: calcSalaryTotal(data), recipient: prev.recipient || EMPTY_CERTIFICATE.recipient,
       employer: prev.employer || EMPTY_CERTIFICATE.employer, custom_title: prev.custom_title || '',
     }));
+    setAssignment((prev) => ({ ...prev, ...assignmentFromEmployee(selected) }));
   }, [selected]);
 
   const set = (field) => (e) => setCertificateData((prev) => ({ ...prev, [field]: e.target.value }));
@@ -138,11 +146,15 @@ export default function ExperienceCertificate() {
     if (!hasFourNames && !d.full_name.trim()) list.push('الاسم الكامل');
     if (!d.id_number.trim()) list.push('رقم الهوية/الإقامة');
     if (!d.nationality.trim()) list.push('الجنسية');
+    if (isAssignment) {
+      if (!assignment.profession.trim()) list.push('المهنة');
+      return list;
+    }
     if (!d.job_title.trim()) list.push('المسمى الوظيفي');
     if (!d.contract_start_date_gregorian.trim()) list.push('تاريخ بداية العقد');
     if (!d.contract_end_date_gregorian.trim()) list.push('تاريخ نهاية العقد');
     return list;
-  }, [selected, certificateData]);
+  }, [selected, certificateData, isAssignment, assignment.profession]);
 
   const clearSearch = () => { setSearch(''); setBranchId(''); setEmployees([]); setSelected(null); };
 
@@ -165,7 +177,7 @@ export default function ExperienceCertificate() {
     }
   };
 
-  const fileNameFor = () => `${certificateType === 'salary' ? 'تعريف_راتب' : 'شهادة_خبرة'}_${certificateData.full_name || (selected ? fullName(selected) : 'موظف')}.pdf`;
+  const fileNameFor = () => `${isAssignment ? 'قرار_تكليف' : certificateType === 'salary' ? 'تعريف_راتب' : 'شهادة_خبرة'}_${certificateData.full_name || (selected ? fullName(selected) : 'موظف')}.pdf`;
 
   const closePreview = () => {
     if (previewUrl) window.URL.revokeObjectURL(previewUrl);
@@ -188,7 +200,7 @@ export default function ExperienceCertificate() {
       closePreview();
     } catch (error) {
       console.error('Error sending certificate to branch:', error);
-      showError(error.response?.data?.message || 'فشل إرسال الشهادة');
+      showError(error.response?.data?.message || `فشل إرسال ${docWord}`);
     } finally {
       setSending(false);
     }
@@ -197,12 +209,21 @@ export default function ExperienceCertificate() {
   const generate = async () => {
     if (!selected) { showWarning('الرجاء اختيار موظف'); return; }
     const d = certificateData;
+    if (isAssignment) {
+      const empty = [...missingFields, ...missingAssignmentFields(assignment)];
+      if (empty.length) { showWarning(`أكمل البيانات التالية: ${empty.join('، ')}`); return; }
+    }
     try {
       setGenerating(true);
       const response = await employeesAPI.generateCertificate({
         employee_id: selected.id,
         certificate_type: certificateType,
-        certificate_data: {
+        certificate_data: isAssignment ? {
+          ...assignment,
+          full_name: d.full_name,
+          id_number: d.id_number,
+          nationality: d.nationality,
+        } : {
           full_name: d.full_name,
           id_number: d.id_number,
           nationality: d.nationality,
@@ -224,10 +245,15 @@ export default function ExperienceCertificate() {
       const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'application/pdf' });
       setPdfBlob(blob);
       setPreviewUrl(window.URL.createObjectURL(blob));
-      showSuccess('تم إنشاء الشهادة بنجاح');
+      showSuccess(`تم إنشاء ${docWord} بنجاح`);
     } catch (error) {
       console.error('Error generating certificate:', error);
-      showError(error.response?.data?.message || error.message || 'فشل إنشاء الشهادة');
+      // the refusal of a PDF request arrives as a Blob
+      let message = error.response?.data?.message;
+      if (error.response?.data instanceof Blob) {
+        try { message = JSON.parse(await error.response.data.text()).message; } catch { /* not JSON */ }
+      }
+      showError(message || `فشل إنشاء ${docWord}`);
     } finally {
       setGenerating(false);
     }
@@ -255,7 +281,7 @@ export default function ExperienceCertificate() {
       <PageHeader
         title="الشهادات والتعاريف"
         subtitle="ابحث عن موظف، راجع بياناته، ثم أنشئ الشهادة بصيغة PDF"
-        actions={selected ? <Button variant="primary" icon="file-text" loading={generating} onClick={generate}>إنشاء الشهادة</Button> : null}
+        actions={selected ? <Button variant="primary" icon="file-text" loading={generating} onClick={generate}>إنشاء {docWord}</Button> : null}
       />
 
       <Card
@@ -299,18 +325,24 @@ export default function ExperienceCertificate() {
               )}
 
               <div className="ec-grid">
-                <FormField label="عنوان الشهادة" className="ec-wide"><Input value={certificateData.custom_title} onChange={set('custom_title')} placeholder={typeInfo?.placeholder} /></FormField>
+                {!isAssignment && <FormField label="عنوان الشهادة" className="ec-wide"><Input value={certificateData.custom_title} onChange={set('custom_title')} placeholder={typeInfo?.placeholder} /></FormField>}
                 <FormField label="الاسم الكامل" error={missing(certificateData.full_name)}><Input value={certificateData.full_name} onChange={set('full_name')} placeholder="أدخل الاسم الكامل" /></FormField>
                 <FormField label="رقم الهوية/الإقامة" error={missing(certificateData.id_number)}><Input value={certificateData.id_number} onChange={set('id_number')} dir="ltr" placeholder="أدخل رقم الهوية/الإقامة" /></FormField>
                 <FormField label="الجنسية" error={missing(certificateData.nationality)}><Input value={certificateData.nationality} onChange={set('nationality')} placeholder="أدخل الجنسية" /></FormField>
-                <FormField label="المسمى الوظيفي" error={missing(certificateData.job_title)}><Input value={certificateData.job_title} onChange={set('job_title')} placeholder="أدخل المسمى الوظيفي" /></FormField>
-                <FormField label="تاريخ بداية العقد" error={missing(certificateData.contract_start_date_gregorian)}>
-                  <UnifiedDatePicker label="" hijriValue={certificateData.contract_start_date || ''} gregorianValue={certificateData.contract_start_date_gregorian || ''} onChange={setDate('contract_start_date')} dateType="general" />
-                </FormField>
-                <FormField label="تاريخ نهاية العقد" error={missing(certificateData.contract_end_date_gregorian)}>
-                  <UnifiedDatePicker label="" hijriValue={certificateData.contract_end_date || ''} gregorianValue={certificateData.contract_end_date_gregorian || ''} onChange={setDate('contract_end_date')} dateType="general" />
-                </FormField>
+                {!isAssignment && (
+                  <>
+                  <FormField label="المسمى الوظيفي" error={missing(certificateData.job_title)}><Input value={certificateData.job_title} onChange={set('job_title')} placeholder="أدخل المسمى الوظيفي" /></FormField>
+                  <FormField label="تاريخ بداية العقد" error={missing(certificateData.contract_start_date_gregorian)}>
+                    <UnifiedDatePicker label="" hijriValue={certificateData.contract_start_date || ''} gregorianValue={certificateData.contract_start_date_gregorian || ''} onChange={setDate('contract_start_date')} dateType="general" />
+                  </FormField>
+                  <FormField label="تاريخ نهاية العقد" error={missing(certificateData.contract_end_date_gregorian)}>
+                    <UnifiedDatePicker label="" hijriValue={certificateData.contract_end_date || ''} gregorianValue={certificateData.contract_end_date_gregorian || ''} onChange={setDate('contract_end_date')} dateType="general" />
+                  </FormField>
+                  </>
+                )}
               </div>
+
+              {isAssignment && <AssignmentFields data={assignment} branches={branches} onChange={changeAssignment} />}
 
               {certificateType === 'salary' && (
                 <div className="ec-grid">
@@ -324,7 +356,7 @@ export default function ExperienceCertificate() {
               )}
 
               <div>
-                <Button variant="primary" icon="file-text" loading={generating} onClick={generate}>إنشاء الشهادة</Button>
+                <Button variant="primary" icon="file-text" loading={generating} onClick={generate}>إنشاء {docWord}</Button>
               </div>
             </div>
           </Card>
@@ -334,12 +366,12 @@ export default function ExperienceCertificate() {
       <Modal
         open={Boolean(pdfBlob && previewUrl)}
         onClose={closePreview}
-        title="معاينة الشهادة"
+        title={`معاينة ${docWord}`}
         size="xl"
         footer={(
           <>
             <Button variant="primary" icon="download" onClick={() => downloadFile(pdfBlob, fileNameFor())}>تحميل</Button>
-            <Button variant="success" icon="mail" loading={sending} onClick={sendToBranch}>إرسال الشهادة للفرع</Button>
+            <Button variant="success" icon="mail" loading={sending} onClick={sendToBranch}>إرسال {docWord} للفرع</Button>
             <Button variant="secondary" onClick={closePreview}>إغلاق</Button>
           </>
         )}

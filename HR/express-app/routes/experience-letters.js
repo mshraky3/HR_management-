@@ -14,6 +14,7 @@ import { Employee } from '../models/Employee.js';
 import { Notification } from '../models/Notification.js';
 import { employeeHasBranchAccess } from '../utils/employeeHelpers.js';
 import { buildExperienceLetterPdf, riyadhDate } from '../utils/experienceLetterPdf.js';
+import { loadLetterAssets as loadAssets, NO_ASSETS } from '../utils/letterAssets.js';
 import { JOB_DESCRIPTIONS, findJobDescription } from '../utils/jobDescriptions.js';
 import { recordAudit, actorFromReq } from '../services/auditService.js';
 import { healAndRetry } from '../database/criticalSchema.js';
@@ -24,11 +25,9 @@ const router = express.Router();
 router.use(authenticate);
 router.use(requireManager);
 
-const ASSET_KINDS = ['signature', 'stamp'];
 const MAX_TASKS = 30;
 // eslint-disable-next-line no-control-regex
 const UNWANTED_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F‪-‮⁦-⁩]/g;
-const NO_ASSETS = 'التوقيع والختم غير محفوظين في النظام، تواصل مع الدعم الفني';
 
 const isMain = (req) => req.user.role === 'main_manager';
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
@@ -98,12 +97,6 @@ async function loadLetter(req, res) {
     return null;
   }
   return row;
-}
-
-async function loadAssets() {
-  const rows = await healAndRetry(() => sql`SELECT kind, mime_type, content_base64 FROM experience_letter_assets`);
-  const assets = Object.fromEntries(rows.map((r) => [r.kind, `data:${r.mime_type};base64,${r.content_base64}`]));
-  return ASSET_KINDS.every((k) => assets[k]) ? assets : null;
 }
 
 /** In-app notice to the branch. A failure here never undoes the decision. */

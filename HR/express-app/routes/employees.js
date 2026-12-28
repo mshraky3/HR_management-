@@ -31,6 +31,7 @@ import {
 } from "../utils/dateConverter.js";
 import { getScopedBranchFilter, resolveBranchAccessFromScope } from "../utils/policyScope.js";
 import { printer as certificatePrinter } from "../utils/pdfFonts.js";
+import { sendAssignmentLetter } from '../utils/assignmentLetter.js';
 import { handleRouteError } from '../utils/routeErrorHandler.js';
 import { employeeHasBranchAccess } from '../utils/employeeHelpers.js';
 import { uploadToBlob } from '../utils/blobStorage.js';
@@ -4097,7 +4098,7 @@ router.post("/certificates/generate", requireMainManager, async (req, res) => {
       });
     }
 
-    if (certificate_type !== "experience" && certificate_type !== "salary" && certificate_type !== "specialties") {
+    if (!["experience", "salary", "specialties", "assignment"].includes(certificate_type)) {
       return res.status(400).json({
         success: false,
         message: "نوع الشهادة غير مدعوم",
@@ -4113,6 +4114,11 @@ router.post("/certificates/generate", requireMainManager, async (req, res) => {
         success: false,
         message: "الموظف غير موجود",
       });
+    }
+
+    // The assignment decision has its own layout; everything it prints comes from the reviewed form
+    if (certificate_type === "assignment") {
+      return await sendAssignmentLetter(res, certificate_data);
     }
 
     // Get employee data (use provided certificate_data if available, otherwise use employee data)
